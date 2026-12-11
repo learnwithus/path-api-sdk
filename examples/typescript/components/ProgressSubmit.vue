@@ -33,6 +33,23 @@
       <div class="hint">Send an explicit completeness flag, or omit it to let the value imply completion.</div>
     </div>
     <div class="form-group">
+      <label for="flagLevel">Flag:</label>
+      <select id="flagLevel" v-model="flagLevel">
+        <option value="none">None (clears any existing flag)</option>
+        <option value="info">info</option>
+        <option value="warning">warning</option>
+        <option value="critical">critical</option>
+      </select>
+      <input
+        type="text"
+        id="flagMessage"
+        v-model="flagMessage"
+        :disabled="flagLevel === 'none'"
+        placeholder="e.g., Failed 3 attempts"
+      />
+      <div class="hint">Every submission replaces the flag, so submitting without one clears it.</div>
+    </div>
+    <div class="form-group">
       <button id="submitProgressBtn" @click="submitProgress" :disabled="loading">
         {{ loading ? "Submitting..." : "Submit Progress" }}
       </button>
@@ -62,6 +79,7 @@
             </div>
             <div>Value: {{ result.value }}</div>
             <div>Complete: {{ result.complete }}</div>
+            <div>Flag: {{ result.flag ? `${result.flag.level}: ${result.flag.message}` : "none" }}</div>
             <div>
               Created:
               {{ new Date(result.createdAt).toLocaleString() }}
@@ -105,7 +123,13 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-import type { PathSDKInstance, Progress, SubmitProgressPayload } from "../../../src/typescript/index";
+import type {
+  MilestoneFlag,
+  MilestoneFlagLevel,
+  PathSDKInstance,
+  Progress,
+  SubmitProgressPayload,
+} from "../../../src/typescript/index";
 
 const { pathInstance } = defineProps<{
   pathInstance?: PathSDKInstance;
@@ -119,6 +143,8 @@ const milestoneSlug = ref("");
 const progressValue = ref("");
 const isCompletionMilestone = ref(false);
 const completeChoice = ref<"omit" | "true" | "false">("omit");
+const flagLevel = ref<"none" | MilestoneFlagLevel>("none");
+const flagMessage = ref("");
 const loading = ref(false);
 const validationError = ref<string | null>(null);
 const result = ref<Progress | null>(null);
@@ -139,6 +165,10 @@ async function submitProgress() {
     validationError.value = "Please enter a milestone slug";
     return;
   }
+  if (flagLevel.value !== "none" && !flagMessage.value.trim()) {
+    validationError.value = "Please enter a flag message";
+    return;
+  }
 
   // Parse data-bearing values as JSON first, falling back to text. A blank input is a valid empty
   // string; completion milestones omit the value entirely.
@@ -153,16 +183,20 @@ async function submitProgress() {
 
   try {
     const explicitComplete = completeChoice.value === "omit" ? undefined : completeChoice.value === "true";
+    // A bare value cannot carry a flag, so a flagged submission always uses the payload form.
+    const flag: MilestoneFlag | undefined =
+      flagLevel.value === "none" ? undefined : { level: flagLevel.value, message: flagMessage.value };
+    const usePayload = explicitComplete !== undefined || flag !== undefined;
     const response = isCompletionMilestone.value
       ? await pathInstance.submitProgress(
           milestoneSlug.value,
-          explicitComplete === undefined ? undefined : { complete: explicitComplete },
+          usePayload ? { complete: explicitComplete, flag } : undefined,
         )
       : await pathInstance.submitProgress(
           milestoneSlug.value,
-          explicitComplete === undefined
-            ? parsedValue
-            : ({ data: parsedValue, complete: explicitComplete } satisfies SubmitProgressPayload),
+          usePayload
+            ? ({ data: parsedValue, complete: explicitComplete, flag } satisfies SubmitProgressPayload)
+            : parsedValue,
         );
     result.value = response;
     console.log("Progress submitted:", response);
