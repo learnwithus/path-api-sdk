@@ -10,6 +10,7 @@ The package requires PHP 8.1 or newer and Guzzle 7. It accepts PSR-18 HTTP clien
 request/stream factories, so the defaults can be replaced.
 
 ```php
+use VchLt\Path\Dto\MilestoneFlag;
 use VchLt\Path\Dto\ProgressSubmission;
 use VchLt\Path\PathClient;
 use VchLt\Path\PathConfig;
@@ -38,6 +39,13 @@ $path->submitProgress(
     'attended-orientation',
     ProgressSubmission::completion(false),
 );
+$path->submitProgress(
+    'quiz-1',
+    ProgressSubmission::withData(40, complete: false, flag: new MilestoneFlag(
+        MilestoneFlag::LEVEL_WARNING,
+        'Failed 3 attempts',
+    )),
+);
 ```
 
 `LearnerState` exposes readonly `user`, `course`, `milestones`, and `progress` properties.
@@ -55,11 +63,8 @@ logged-out failure behavior.
 - `logout(): void`
 - `getProgress(LearnerState $state, string $milestoneSlug): ?Progress`
 
-A bare `submitProgress()` input is sent as the milestone value. Use `ProgressSubmission` when
-completeness or an optional `MilestoneFlag` (`info`, `warning`, or `critical` with a message) must
-be supplied separately, or for a data-less completion milestone. Omitting the flag on a later
-submission clears any prior flag on that milestone; `Progress::$flag` holds the latest flag or
-`null`.
+A bare `submitProgress()` input is sent as the milestone value. Use `ProgressSubmission` to supply
+completeness separately, to attach a `MilestoneFlag`, or for a data-less completion milestone.
 
 A milestone's value is a Path data field of its `type`. `Milestone::$valueType` is its JSON shape as
 Path reports it (`string`, `number`, `boolean`, `string[]`, `object`, or `object[]`; null for a
@@ -77,6 +82,36 @@ $path->submitProgress('intake-form', ['role' => 'nurse', 'years' => 4, 'units' =
 
 Unknown keys are rejected by Path, and so is a value that leaves out a field not marked `optional`.
 `fields` is null for every other milestone type.
+
+## Milestone flags
+
+A `MilestoneFlag` flags a submission for course staff. It takes a level (`MilestoneFlag::LEVEL_INFO`,
+`LEVEL_WARNING`, or `LEVEL_CRITICAL`) and a message of 1–500 characters. Pass it as the `flag`
+argument of `ProgressSubmission::withData()` or `ProgressSubmission::completion()`. The
+[root README](../README.md#milestone-flags) explains how Path stores and shows flags.
+
+```php
+$path->submitProgress('attended-orientation', ProgressSubmission::completion(
+    true,
+    new MilestoneFlag(MilestoneFlag::LEVEL_INFO, 'Attended the make-up session'),
+));
+
+$flag = $path->getProgress($state, 'quiz-1')?->flag; // ?MilestoneFlag
+```
+
+`Progress::$flag` is the latest submission's flag or `null`, both in learner state and in the
+`Progress` that `submitProgress()` returns. Every submission replaces it, so a bare input, or a
+`ProgressSubmission` without a flag, clears it, including a flag staff set in Path. To change the
+value and keep the flag, send the current one back:
+
+```php
+$current = $path->getProgress($state, 'quiz-1');
+$path->submitProgress('quiz-1', ProgressSubmission::withData(55, complete: false, flag: $current?->flag));
+```
+
+The SDK does not validate the level or message before sending; Path rejects an invalid flag with an
+`ApiException`. `getLearnerState()` treats a malformed flag in a response like any other shape
+failure.
 
 `getLearnerState()` intentionally catches request, authorization, server, decoding, and shape
 failures and returns the stable logged-out state. Other methods throw:
