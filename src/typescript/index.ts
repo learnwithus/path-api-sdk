@@ -130,6 +130,9 @@ export function pathSDK(config: LearnerAPIConfig) {
      * independently. An `object` milestone's value must always be wrapped as `{ data: { ... } }`,
      * because a bare plain object is read as the payload itself.
      *
+     * Add `flag` to the payload to flag the submission for course staff. Every submission replaces
+     * the milestone's flag, so one without `flag` clears it.
+     *
      * @example
      * ```ts
      * await path.submitProgress("module-1-complete");                                  // completion milestone — done
@@ -138,6 +141,11 @@ export function pathSDK(config: LearnerAPIConfig) {
      * await path.submitProgress("module-1-boolean", { data: false, complete: true });  // value false, complete
      * await path.submitProgress("reflection", { data: "draft", complete: false });     // saved but incomplete
      * await path.submitProgress("intake-form", { data: { role: "Nurse", years: 4 } });  // object milestone
+     * await path.submitProgress("quiz-1", {                                            // flagged for staff
+     *   data: 40,
+     *   complete: false,
+     *   flag: { level: "warning", message: "Failed 3 attempts" },
+     * });
      * ```
      */
     submitProgress: async (milestoneSlug: string, valueOrPayload?: SubmitProgressInput): Promise<Progress> => {

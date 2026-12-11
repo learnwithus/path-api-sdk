@@ -47,7 +47,7 @@ export const usePath = () => ({
       import.meta.server ? (await _serverSDK()).getLearnerState() : _clientSDK().getLearnerState(),
     ),
 
-  /** Submit a milestone progress value, or a `{ data, complete }` payload. Works on server and client. */
+  /** Submit a milestone progress value, or a `{ data, complete, flag }` payload. Works on server and client. */
   submitProgress: async (milestoneSlug: string, valueOrPayload?: SubmitProgressInput) =>
     import.meta.server
       ? (await _serverSDK()).submitProgress(milestoneSlug, valueOrPayload)
