@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace VchLt\Path\Dto;
 
+/**
+ * A flag on a progress submission for course staff. Path accepts a message of 1–500 characters
+ * after trimming.
+ */
 final class MilestoneFlag
 {
     public const LEVEL_INFO = 'info';
