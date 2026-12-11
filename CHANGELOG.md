@@ -3,7 +3,7 @@
 The npm package `@vch-lt/path` and the Composer package `vch-lt/path` share versions and release
 from the same tag.
 
-## Unreleased
+## 0.9.0
 
 Requires Path 0.12.0 or later to send flags.
 
