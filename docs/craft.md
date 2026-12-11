@@ -59,7 +59,18 @@ Path outage.
 ## Writes and logout
 
 Controllers can obtain `PathModule::getInstance()->getPath()` and call `submitProgress()` or
-`updateLearnerStore()`. Mutation helpers are intentionally absent from Twig.
+`updateLearnerStore()`. Mutation helpers are intentionally absent from Twig. To flag a submission
+for course staff, pass a `ProgressSubmission` with a `MilestoneFlag`, as described in
+[Milestone flags](php.md#milestone-flags). A submission without a flag clears the milestone's flag.
+
+Templates can read a flag from the progress record:
+
+```twig
+{% set record = craft.path.getProgress('quiz-1') %}
+{% if record and record.flag %}
+  <p class="flag flag--{{ record.flag.level }}">{{ record.flag.message }}</p>
+{% endif %}
+```
 
 Post a CSRF-protected form to the provided logout action:
 

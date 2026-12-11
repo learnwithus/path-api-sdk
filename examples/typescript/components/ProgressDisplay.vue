@@ -48,6 +48,8 @@
             <div>Progress ID: {{ progress.id }}</div>
             <div>Milestone ID: {{ progress.courseMilestoneId }}</div>
             <div>Value: {{ progress.value }}</div>
+            <div>Complete: {{ progress.complete }}</div>
+            <div>Flag: {{ progress.flag ? `${progress.flag.level}: ${progress.flag.message}` : "none" }}</div>
             <div>
               Created:
               {{ new Date(progress.createdAt).toLocaleString() }}

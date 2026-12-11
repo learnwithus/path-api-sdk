@@ -30,9 +30,7 @@ await path.updateLearnerStore({ notes: "Ask about the class" });
 `getLearnerState()` returns the flattened state described in the [root README](../README.md).
 `user.attributes` is a read-only record whose values are strings, numbers, booleans, string arrays,
 or null. Use `Progress.complete` to determine completion; a stored value does not imply completion.
-`Progress.flag` holds an optional `{ level: "info" | "warning" | "critical", message: string }`
-attached to the latest submission (or `null`); pass `flag` in the `submitProgress` payload to set
-it, and omit it or pass `null` on a later submission to clear it.
+`Progress.flag` is the latest submission's flag or `null`; see [Milestone flags](#milestone-flags).
 
 A milestone's value is a Path data field of its `type`, and `Milestone.valueType` is its JSON shape as
 Path reports it: `string` for `text`, `textarea`, `date`, `datetime`, and `select`; `number`;
@@ -51,6 +49,45 @@ await path.submitProgress("intake-form", { data: { role: "Nurse", years: 4, unit
 ```
 
 Unknown keys are rejected by Path, and so is a value that leaves out a field not marked `optional`.
+
+### Milestone flags
+
+Pass `flag` in the `submitProgress` payload to flag a submission for course staff. A flag is a
+`MilestoneFlag`: a `level` of `"info"`, `"warning"`, or `"critical"` and a `message` of 1–500
+characters. The [root README](../README.md#milestone-flags) explains how Path stores and shows
+flags.
+
+```ts
+import type { MilestoneFlag } from "@vch-lt/path";
+
+// Data-bearing milestone: record a failing score, leave it incomplete, and flag it.
+await path.submitProgress("quiz-1", {
+  data: 40,
+  complete: false,
+  flag: { level: "warning", message: "Failed 3 attempts" },
+});
+
+// Completion milestone: flags work the same way without `data`.
+await path.submitProgress("attended-orientation", {
+  complete: true,
+  flag: { level: "info", message: "Attended the make-up session" },
+});
+
+// Read the current flag from learner state.
+const flag: MilestoneFlag | null = getProgress(state, "quiz-1")?.flag ?? null;
+```
+
+Every submission replaces the flag, so a later `submitProgress("quiz-1", 80)` or a payload that
+omits `flag` (or passes `flag: null`) clears it, including a flag staff set in Path. To change the
+value and keep the flag, send the current one back:
+
+```ts
+const current = getProgress(state, "quiz-1");
+await path.submitProgress("quiz-1", { data: 55, complete: false, flag: current?.flag ?? null });
+```
+
+A bare value cannot carry a flag; use the `{ data, complete, flag }` payload form. The `Progress`
+returned by `submitProgress` includes the stored `flag`.
 
 The browser client consumes `?path-token=`, stores it in the `path_bearer_token` cookie, and removes
 only that query parameter from the address bar. The cookie uses `Path=/`, `SameSite=Lax`, is secure

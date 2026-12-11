@@ -71,7 +71,8 @@ final class PathClient
     /**
      * Submit progress for a milestone. A bare input is the milestone value; an `object` milestone's
      * value is an associative array keyed by field. Use ProgressSubmission to set completeness
-     * separately or for a data-less completion milestone.
+     * separately, to attach a MilestoneFlag, or for a data-less completion milestone. A submission
+     * without a flag clears the milestone's flag.
      */
     public function submitProgress(string $milestoneSlug, mixed $input = null): Progress
     {

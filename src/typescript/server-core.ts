@@ -120,7 +120,8 @@ export function createServerSDK(
      * argument (or pass `true`) to mark it complete, and pass `false` to mark it incomplete. For
      * every other type, a bare value is data and marks the milestone complete. Use a
      * `{ data, complete }` payload to control completeness independently of data. An `object`
-     * milestone's value must always be wrapped as `{ data: { ... } }`.
+     * milestone's value must always be wrapped as `{ data: { ... } }`. Add `flag` to the payload to
+     * flag the submission for course staff; a submission without one clears the milestone's flag.
      */
     submitProgress: async (milestoneSlug: string, valueOrPayload?: SubmitProgressInput): Promise<Progress> => {
       return serverFetch<Progress>(`${pathUrl}/api/v1/learner?courseId=${courseId}`, currentToken, handleTokenChange, {
