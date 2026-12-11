@@ -3,6 +3,19 @@
 The npm package `@vch-lt/path` and the Composer package `vch-lt/path` share versions and release
 from the same tag.
 
+## Unreleased
+
+Requires Path 0.12.0 or later to send flags.
+
+- Add optional milestone progress flags. A flag has a `level` (`info`, `warning`, or `critical`) and
+  a `message` that Path shows to course staff.
+  - TypeScript: pass `flag` in the `submitProgress` payload, read `Progress.flag` (`MilestoneFlag`
+    or `null`), and import the `MilestoneFlag` and `MilestoneFlagLevel` types from any entry point.
+  - PHP: pass a `MilestoneFlag` to `ProgressSubmission::withData()` or
+    `ProgressSubmission::completion()`, and read `Progress::$flag`.
+- A submission without a flag clears the milestone's flag, including one staff set in Path. Read the
+  current flag and send it again to keep it.
+
 ## 0.8.1
 
 - Fix `?path-token=` staying in the address bar after the Path login redirect in Nuxt apps. Nuxt's
