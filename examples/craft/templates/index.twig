@@ -10,7 +10,10 @@
 <ul>
   {% for milestone in state.milestones %}
     {% set record = craft.path.getProgress(milestone.slug) %}
-    <li>{{ milestone.title }}: {{ record and record.complete ? 'complete' : 'not complete' }}</li>
+    <li>
+      {{ milestone.title }}: {{ record and record.complete ? 'complete' : 'not complete' }}
+      {% if record and record.flag %}({{ record.flag.level }}: {{ record.flag.message }}){% endif %}
+    </li>
   {% endfor %}
 </ul>
 
