@@ -11,7 +11,7 @@ import type { LearnerState, LearnerStore, Progress, SubmitProgressInput } from "
  * loads them during SSR (in the browser on prerendered pages), and `submitProgress()` and `logout()`
  * update them.
  *
- * To require sign-in, add `definePageMeta({ middleware: "path-learner" })` to the page.
+ * To require sign-in, add `definePageMeta({ middleware: "require-learner" })` to the page.
  *
  * @example
  * const { user, getProgress, submitProgress } = usePath();
@@ -99,9 +99,12 @@ export const usePath = () => {
      */
     updateLearnerStore: async (values: LearnerStore) => (await withSDK()).updateLearnerStore(values),
 
-    /** Redirect to the Path login page. Client-only; use the `path-learner` middleware to require sign-in. */
+    /**
+     * Redirect to the Path login page, then back to the current page or to `callbackUrl`. Client-only;
+     * use the `require-learner` middleware to require sign-in.
+     */
     login: (callbackUrl?: string) => {
-      if (import.meta.client) useClientSDK().login(callbackUrl);
+      if (import.meta.client) useClientSDK().login(new URL(callbackUrl || "", window.location.href).href);
     },
 
     /** Clear the session and log out. Works on server and client. */

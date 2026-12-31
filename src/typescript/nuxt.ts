@@ -43,7 +43,8 @@ export interface ModuleOptions {
   courseUrl?: string;
   /**
    * Require sign-in on every page (default: false). To require it on some pages only, leave this off
-   * and add `definePageMeta({ middleware: "path-learner" })` to them.
+   * and add `definePageMeta({ middleware: "require-learner" })` to them.
+   * For rules of your own, call `requireLearner(to)` in your route middleware.
    */
   requireLearner?: boolean;
   /**
@@ -108,10 +109,10 @@ export default defineNuxtModule<ModuleOptions>({
 
     // Sends signed-out learners to the Path login page. The named one stays available when sign-in is
     // required everywhere, so pages that also ask for it keep working.
-    const requireLearner = resolver.resolve("./nuxt-runtime/middleware/path-learner");
-    addRouteMiddleware({ name: "path-learner", path: requireLearner });
+    const requireLearner = resolver.resolve("./nuxt-runtime/middleware/require-learner");
+    addRouteMiddleware({ name: "require-learner", path: requireLearner });
     if (options.requireLearner) {
-      addRouteMiddleware({ name: "path-learner-global", path: requireLearner, global: true });
+      addRouteMiddleware({ name: "require-learner-global", path: requireLearner, global: true });
     }
   },
 });

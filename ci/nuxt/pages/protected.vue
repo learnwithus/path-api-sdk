@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: "path-learner" });
+definePageMeta({ middleware: "require-learner" });
 
 const path = usePath();
 const { data: user } = await path.checkAuth();

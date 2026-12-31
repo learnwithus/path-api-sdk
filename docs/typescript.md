@@ -263,16 +263,44 @@ It includes `user`, `course`, `milestones`, `progress`, `isLoading`, and `refres
 state while rendering on the server, so there is nothing to fetch yourself, and `submitProgress()` and
 `logout()` update it. Set `path: { prefetch: false }` to load it in the browser after the page mounts.
 
-To require sign-in on a page, add the module's route middleware. It sends signed-out learners to the
-Path login page and back to the page they asked for:
+#### Require sign-in in Nuxt
+
+To require it on every page:
 
 ```ts
-definePageMeta({ middleware: "path-learner" });
+// nuxt.config.ts
+path: { courseId: process.env.PATH_COURSE_ID!, requireLearner: true },
 ```
 
-To require it on every page, set `path: { requireLearner: true }` in `nuxt.config.ts` instead. If Path
-can't be reached, protected pages show Nuxt's error page with status 503. If your server runs behind a
-proxy that changes the host, set `path: { courseUrl }` so learners return to the right address.
+To require it on some pages only, add the module's route middleware to them. Nuxt also accepts a list,
+which runs in order, so it combines with your own middleware:
+
+```ts
+definePageMeta({ middleware: "require-learner" });
+```
+
+For rules of your own, call `requireLearner(to)` in your route middleware. It returns `false` when it
+is redirecting to login, and your middleware must return that to stop:
+
+```ts
+// middleware/course.global.ts
+export default defineNuxtRouteMiddleware(async (to) => {
+  if (to.path === "/about") return;
+  if (!(await requireLearner(to))) return false;
+
+  // The learner is signed in from here on.
+  const { getProgress } = usePath();
+  if (to.path === "/module-2" && !getProgress("module-1")?.complete) return navigateTo("/module-1");
+});
+```
+
+After login, learners return to the page they were opening. To send them elsewhere, pass
+`requireLearner(to, { returnTo: "/dashboard" })`. Path only returns learners to URLs allowed in the
+course's settings, so add the address of each environment there.
+
+If Path can't be reached, protected pages show Nuxt's error page with status 503. If your server runs
+behind a proxy that changes the host, set `path: { courseUrl }` so learners return to the right
+address.
 
 This protects pages, not your own server routes: check `(await pathNuxtSDK(event, config)).checkAuth()` in
 those. The prerendered HTML of a protected page is public. The check runs in the browser there, so don't put

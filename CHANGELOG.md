@@ -30,8 +30,9 @@ return from login signed out.
 - Add a built-in way to require sign-in. It returns learners to the page they wanted, and reports an
   error rather than redirecting when Path can't be reached.
   - Next.js: `await path.requireLearner("/modules/1")` in a Server Component.
-  - Nuxt: `definePageMeta({ middleware: "path-learner" })`, or `path: { requireLearner: true }` in
-    `nuxt.config.ts` for every page.
+  - Nuxt: `path: { requireLearner: true }` in `nuxt.config.ts` for every page,
+    `definePageMeta({ middleware: "require-learner" })` for some pages, or `requireLearner(to)` in your
+    own route middleware.
   - Browser: `await path.requireLearner()`.
 - Add `getLearnerState({ throwOnError: true })`, which throws when Path fails instead of returning the
   logged-out state.
@@ -41,6 +42,7 @@ return from login signed out.
   `getLearnerState()` is now read-only and always reflects the shared state.
 - Nuxt: the module now loads learner state while rendering every page for a signed-in learner. Set
   `path: { prefetch: false }` to load it in the browser instead.
+- Nuxt: `usePath().login()` returns learners to the current page by default, instead of the homepage.
 - Server SDKs no longer call Path to read learner state when there is no token.
 - Next.js: the config argument of `pathServerSDK()` is optional.
 - Other servers: add `exchangeLoginCode()` and `LOGIN_CODE_PARAM` to `@vch-lt/path/server`.
