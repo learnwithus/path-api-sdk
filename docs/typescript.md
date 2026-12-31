@@ -181,8 +181,9 @@ export default defineNuxtConfig({
 The module supplies the universal `usePath()` composable and the middleware that completes the login
 redirect: it exchanges the login code, sets the token cookie, and redirects to the same URL without
 the code. On static hosting, the client plugin does this in the browser instead. Read methods return
-Nuxt `AsyncData`; action methods return promises. Server routes can call
-`pathNuxtSDK(event, config)` directly. Learner-store reads remain separate from learner-state reads.
+Nuxt `AsyncData`; action methods return promises. On prerendered pages the read methods fetch in the
+browser, because the build has no signed-in learner. Server routes can call
+`pathNuxtSDK(event, config)` from `@vch-lt/path/nuxt/server`. Learner-store reads remain separate from learner-state reads.
 
 With any adapter, a failed learner-state read looks logged out. An SSR guard such as
 `if (!state.user) redirect(...)` also redirects when Path is unavailable.
