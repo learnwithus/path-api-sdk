@@ -21,6 +21,10 @@ return from login signed out.
   middleware, and now sends a redirect for `?path-code=`; return early from your own middleware when
   `event.handled` is true.
 - Nuxt: fix login parameters staying in the address bar on prerendered pages.
+- Nuxt: fix builds failing on Nuxt 4.7 with "Importing directly from module entry-points is not
+  allowed". If your server routes use `pathNuxtSDK`, import it from the new `@vch-lt/path/nuxt/server`.
+- Nuxt: fix `usePath()` showing signed-in learners as signed out on prerendered pages. Learner data is
+  now fetched in the browser there, instead of reusing the signed-out result from the build.
 - Other servers: add `exchangeLoginCode()` and `LOGIN_CODE_PARAM` to `@vch-lt/path/server`.
 - PHP: add `PathClient::exchangeLoginCode()`. The Craft module needs no changes.
 
