@@ -1,11 +1,13 @@
 <script setup lang="ts">
-const path = usePath();
-const { data: user } = await path.checkAuth();
-const { data: state } = await path.getLearnerState();
+const { user, course, getProgress, submitProgress } = usePath();
 </script>
 
 <template>
-  <button @click="path.submitProgress('module-1')">
-    {{ user?.email }} {{ path.getProgress(state, "module-1")?.complete ? "Done" : "Not done" }}
-  </button>
+  <main>
+    <p>{{ user?.email ?? "Signed out" }} {{ course?.title }}</p>
+    <button @click="submitProgress('module-1')">
+      {{ getProgress("module-1")?.complete ? "Done" : "Not done" }}
+    </button>
+    <NuxtLink to="/protected">Protected</NuxtLink>
+  </main>
 </template>

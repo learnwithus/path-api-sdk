@@ -4,12 +4,15 @@ import type { ReactNode } from "react";
 import { LOGIN_CODE_PARAM, TOKEN_STORAGE_KEY } from "./constants.js";
 import { createServerSDK, exchangeLoginCode } from "./server-core.js";
 import type { ServerSDKConfig, ServerSDKInstance } from "./server-core.js";
+import type { SignedInLearnerState } from "./types.js";
 import { PathProviderClient } from "./next-client.js";
 
 export type { ServerSDKInstance };
 export type {
   AuthenticatedUser,
   LearnerState,
+  LearnerStateOptions,
+  SignedInLearnerState,
   LearnerAttributes,
   LearnerAttributeValue,
   Progress,
@@ -111,18 +114,14 @@ export function createPathMiddleware(config: ServerSDKConfig = {}) {
  * import { pathServerSDK } from '@vch-lt/path/next';
  *
  * export default async function CoursePage() {
- *   const path = await pathServerSDK({ courseId: 'your-course-id' });
- *   const user = await path.checkAuth();
- *
- *   if (!user) {
- *     redirect('/login');
- *   }
+ *   const path = await pathServerSDK();
+ *   const { user } = await path.requireLearner();
  *
  *   return <div>Welcome, {user.email}</div>;
  * }
  * ```
  */
-export async function pathServerSDK(config: ServerSDKConfig) {
+export async function pathServerSDK(config: ServerSDKConfig = {}) {
   const { cookies } = await import("next/headers");
   const cookieStore = await cookies();
 
@@ -143,8 +142,33 @@ export async function pathServerSDK(config: ServerSDKConfig) {
     }
   });
 
+  const login = async (callbackUrl?: string): Promise<never> => {
+    const { redirect } = await import("next/navigation");
+    return redirect(sdk.getLoginUrl(callbackUrl));
+  };
+
   return {
     ...sdk,
+    /**
+     * Get the state of the signed-in learner, or redirect to the Path login page. Throws if Path can't
+     * be reached, which shows your `error.tsx` rather than redirecting.
+     *
+     * @param callbackUrl - Where to return after login: a full URL, or a path on your course website
+     * such as `/modules/1`. Server Components can't read the current URL, so it defaults to the
+     * course URL.
+     *
+     * @example
+     * ```tsx
+     * const path = await pathServerSDK();
+     * const { user, progress } = await path.requireLearner('/modules/1');
+     * ```
+     */
+    requireLearner: async (callbackUrl?: string): Promise<SignedInLearnerState> => {
+      const state = await sdk.getLearnerState({ throwOnError: true });
+      if (state.user) return { ...state, user: state.user };
+      const courseUrl = config.courseUrl || process.env.NEXT_PUBLIC_PATH_COURSE_URL || process.env.COURSE_URL;
+      return login(callbackUrl && courseUrl ? new URL(callbackUrl, courseUrl).href : callbackUrl);
+    },
     /**
      * Redirect to the Path login page. Call this in a Server Component, Route Handler,
      * or Server Action — it uses Next.js `redirect()` internally.
@@ -158,10 +182,7 @@ export async function pathServerSDK(config: ServerSDKConfig) {
      * if (!user) await path.login();
      * ```
      */
-    login: async (callbackUrl?: string): Promise<never> => {
-      const { redirect } = await import("next/navigation");
-      return redirect(sdk.getLoginUrl(callbackUrl));
-    },
+    login,
   };
 }
 

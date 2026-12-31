@@ -5,8 +5,11 @@ import type {
   LearnerStore,
   AuthenticatedUser,
   LearnerState,
+  LearnerStateOptions,
+  SignedInLearnerState,
 } from "./types.js";
-import { apiRequest, setToken, startLoginExchange } from "./fetch-helper.js";
+import { apiRequest, getLoginError, setToken, startLoginExchange } from "./fetch-helper.js";
+import { isSignedOutError } from "./request-error.js";
 import { LOGIN_CODE_PARAM } from "./constants.js";
 import { toSubmitBody } from "./submit-payload.js";
 import {
@@ -90,18 +93,49 @@ export function pathSDK(config: LearnerAPIConfig) {
     }
   }
 
-  const getLearnerState = async (): Promise<LearnerState> => {
+  const getLearnerState = async ({ throwOnError = false }: LearnerStateOptions = {}): Promise<LearnerState> => {
     try {
       const response = await apiRequest<LearnerOverviewResponse>(`${pathUrl}/api/v1/learner?courseId=${courseId}`);
       return toLearnerState(response);
-    } catch {
+    } catch (error) {
+      if (throwOnError) {
+        if (!isSignedOutError(error)) throw error;
+        if (getLoginError()) throw getLoginError();
+      }
       return emptyLearnerState();
     }
   };
 
+  const login = (callbackUrl?: string): void => {
+    const callback = encodeURIComponent(callbackUrl || courseUrl);
+    window.location.href = `${pathUrl}/learner/login?courseId=${courseId}&callbackUrl=${callback}`;
+  };
+
   return {
-    /** Get the complete learner state. Any request failure resolves to the stable logged-out state. */
+    /**
+     * Get the complete learner state. Any request failure resolves to the stable logged-out state,
+     * unless you pass `{ throwOnError: true }`.
+     */
     getLearnerState,
+
+    /**
+     * Get the state of the signed-in learner, or send them to the Path login page. They come back to
+     * the current page, or to `callbackUrl`. Browser only.
+     *
+     * While the browser leaves for the login page, the promise stays pending, so code after it only
+     * runs for signed-in learners. Throws if Path can't be reached, rather than redirecting.
+     *
+     * @example
+     * ```ts
+     * const { user, progress } = await path.requireLearner();
+     * ```
+     */
+    requireLearner: async (callbackUrl?: string): Promise<SignedInLearnerState> => {
+      const state = await getLearnerState({ throwOnError: true });
+      if (state.user) return { ...state, user: state.user };
+      login(callbackUrl ? new URL(callbackUrl, window.location.href).href : window.location.href);
+      return new Promise<never>(() => {});
+    },
 
     /**
      * Return the authenticated learner, including their read-only course attributes, or null.
@@ -114,10 +148,7 @@ export function pathSDK(config: LearnerAPIConfig) {
     /**
      * Redirect to login page
      */
-    login: (callbackUrl?: string): void => {
-      const callback = encodeURIComponent(callbackUrl || courseUrl);
-      window.location.href = `${pathUrl}/learner/login?courseId=${courseId}&callbackUrl=${callback}`;
-    },
+    login,
 
     /**
      * Logout the current user and clear the stored token

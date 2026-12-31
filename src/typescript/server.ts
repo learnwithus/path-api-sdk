@@ -5,6 +5,8 @@ export type { ServerSDKInstance };
 export type {
   AuthenticatedUser,
   LearnerState,
+  LearnerStateOptions,
+  SignedInLearnerState,
   LearnerAttributes,
   LearnerAttributeValue,
   Progress,
