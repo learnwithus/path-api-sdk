@@ -41,7 +41,6 @@ export type { ServerSDKConfig } from "./server-core.js";
  * 3. Redirects to the same URL without the code
  *
  * If the exchange fails, the error is logged and the redirect happens without setting the cookie.
- * The ?path-token= sent by older Path servers is stored directly.
  *
  * The exchange needs the course ID and Path URL. Pass them here, or set PATH_COURSE_ID (or
  * NEXT_PUBLIC_PATH_COURSE_ID) and PATH_URL in the environment.
@@ -71,20 +70,16 @@ export type { ServerSDKConfig } from "./server-core.js";
 export function createPathMiddleware(config: ServerSDKConfig = {}) {
   return async function pathMiddleware(request: NextRequest) {
     const code = request.nextUrl.searchParams.get(LOGIN_CODE_PARAM);
-    let token = request.nextUrl.searchParams.get("path-token");
-    if (!code && !token) return;
+    if (!code) return;
 
-    if (code) {
-      token = await exchangeLoginCode(code, config).catch((error: unknown) => {
-        console.error("[@vch-lt/path] Could not complete the Path login.", error);
-        return null;
-      });
-    }
+    const token = await exchangeLoginCode(code, config).catch((error: unknown) => {
+      console.error("[@vch-lt/path] Could not complete the Path login.", error);
+      return null;
+    });
 
     // The cookie is set on the redirect response, so it will be available on the next request.
     const url = request.nextUrl.clone();
     url.searchParams.delete(LOGIN_CODE_PARAM);
-    url.searchParams.delete("path-token");
 
     const response = NextResponse.redirect(url);
     if (token) {

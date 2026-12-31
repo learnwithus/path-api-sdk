@@ -25,7 +25,7 @@ configuration and Twig page are in [`examples/craft`](../examples/craft).
 The module intercepts the `?path-code=` login callback before Twig rendering, exchanges the code for a
 token, writes `path_bearer_token`, and redirects with HTTP 303 to the same URL after removing only
 that parameter. If the exchange fails, it logs the error and redirects without writing the cookie.
-The raw `?path-token=` callback of older Path servers is still accepted. All other query parameters remain intact. The cookie uses `Path=/`, `SameSite=Lax`, HTTPS-only
+All other query parameters remain intact. The cookie uses `Path=/`, `SameSite=Lax`, HTTPS-only
 `Secure`, and `HttpOnly=false`, matching the npm clients.
 
 ## Twig

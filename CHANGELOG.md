@@ -3,6 +3,13 @@
 The npm package `@vch-lt/path` and the Composer package `vch-lt/path` share versions and release
 from the same tag.
 
+## Unreleased (after the `path-code` release)
+
+Requires a Path server that sends `?path-code=` on login. Against an older server, learners return
+from login signed out.
+
+- Breaking: remove support for the raw `?path-token=` login redirect.
+
 ## Unreleased
 
 Works with Path servers from before and after the login change below. Upgrade and redeploy every
