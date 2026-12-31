@@ -49,5 +49,4 @@ Do not add tests or test infrastructure to this repository. Before release, manu
 9. Unavailable Path and the resulting stable logged-out/SSR redirect behavior.
 
 Inspect both npm and Composer archives before publishing. The SDK supports only
-the `path-code` callback. PKCE registration/activity support is deferred to a later breaking
-release.
+the `path-code` callback.
