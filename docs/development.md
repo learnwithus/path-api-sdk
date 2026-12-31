@@ -50,5 +50,4 @@ Do not add tests or test infrastructure to this repository. Before release, manu
 9. Unavailable Path and the resulting stable logged-out/SSR redirect behavior.
 
 Inspect both npm and Composer archives before publishing. The SDK supports the
-`path-code` callback and the raw `path-token` callback of older Path servers. PKCE registration/activity support is deferred to a later breaking
-release.
+`path-code` callback and the raw `path-token` callback of older Path servers.
