@@ -9,6 +9,9 @@ Requires a Path server that sends `?path-code=` on login. Against an older serve
 from login signed out.
 
 - Breaking: remove support for the raw `?path-token=` login redirect.
+- Breaking: remove `pathMiddlewareConfig` from `@vch-lt/path/next`. Next.js 16 fails to build a
+  re-exported `config`, so write the matcher in your own `middleware.ts` or `proxy.ts`, as the
+  Next.js guide shows.
 
 ## Unreleased
 

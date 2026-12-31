@@ -180,14 +180,6 @@ export async function pathServerSDK(config: ServerSDKConfig) {
  */
 export const pathMiddleware = createPathMiddleware();
 
-/**
- * Default middleware matcher config — excludes Next.js internals and static files.
- * Next.js rejects a re-exported `config`, so copy this matcher into your middleware.ts.
- */
-export const pathMiddlewareConfig = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
-};
-
 // ---------------------------------------------------------------------------
 // PathProvider — async Server Component
 // ---------------------------------------------------------------------------
