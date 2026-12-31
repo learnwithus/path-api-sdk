@@ -23,6 +23,8 @@
       "/.claude",
       "/.DS_Store",
       "/.env",
+      "/.github",
+      "/ci",
       "/dist",
       "/node_modules",
       "/vendor"

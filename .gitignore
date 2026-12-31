@@ -58,3 +58,12 @@ coverage/
 # package-lock.json
 # yarn.lock
 # pnpm-lock.yaml
+
+# Sample apps built in CI
+ci/*/package-lock.json
+ci/*/.next/
+ci/*/.nuxt/
+ci/*/.output/
+ci/*/next-env.d.ts
+ci/next/tsconfig.json
+*.tgz

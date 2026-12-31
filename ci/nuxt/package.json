@@ -1,0 +1,15 @@
+{
+  "name": "path-sdk-ci-nuxt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt typecheck && nuxt build"
+  },
+  "dependencies": {
+    "nuxt": "latest"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vue-tsc": "latest"
+  }
+}
