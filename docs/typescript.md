@@ -95,8 +95,7 @@ After login, Path returns the learner with a one-time `?path-code=`. Creating th
 it for a bearer token, stores that in the `path_bearer_token` cookie, and removes only that query
 parameter from the address bar. API calls wait for the exchange, so use `checkAuth()` rather than
 `getToken()` to find out whether the learner is signed in. If the exchange fails, the error is logged
-to the console and the learner is not signed in. The `?path-token=` sent by older Path servers is
-stored directly. The cookie uses `Path=/`, `SameSite=Lax`, is secure
+to the console and the learner is not signed in. The cookie uses `Path=/`, `SameSite=Lax`, is secure
 on HTTPS, and remains JavaScript-readable so browser and SSR clients can share it.
 
 ## Generic server

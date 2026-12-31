@@ -1,6 +1,6 @@
 import { defineNuxtModule, createResolver, addImportsDir, addPlugin, addServerHandler } from "@nuxt/kit";
 import type { H3Event } from "h3";
-import { LOGIN_CODE_PARAM, PATH_TOKEN_CONTEXT_KEY, TOKEN_STORAGE_KEY } from "./constants.js";
+import { LOGIN_CODE_PARAM, TOKEN_STORAGE_KEY } from "./constants.js";
 import { exchangeLoginCode } from "./server-core.js";
 import type { ServerSDKConfig, ServerSDKInstance } from "./server-core.js";
 
@@ -99,9 +99,6 @@ export default defineNuxtModule<ModuleOptions>({
  * bearer token, sets the token cookie, and redirects to the same URL without the code. If the
  * exchange fails, the error is logged and the redirect happens without setting the cookie.
  *
- * The ?path-token= sent by older Path servers is stored without a redirect, and kept in
- * event.context so the current SSR render can use it.
- *
  * The exchange needs the course ID and Path URL. Pass them here, or set PATH_COURSE_ID and PATH_URL
  * in the environment.
  *
@@ -126,36 +123,23 @@ export default defineNuxtModule<ModuleOptions>({
 export function createPathH3Middleware(config: ServerSDKConfig = {}) {
   return async function pathMiddleware(event: H3Event) {
     const { getQuery, getRequestURL, sendRedirect, setCookie } = await import("h3");
-    const storeToken = (token: string) =>
-      setCookie(event, TOKEN_STORAGE_KEY, token, {
+    const code = getQuery(event)[LOGIN_CODE_PARAM];
+    if (typeof code !== "string" || !code) return;
+
+    try {
+      setCookie(event, TOKEN_STORAGE_KEY, await exchangeLoginCode(code, config), {
         path: "/",
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         httpOnly: false,
       });
-
-    const query = getQuery(event);
-    const code = query[LOGIN_CODE_PARAM];
-    if (typeof code === "string" && code) {
-      try {
-        storeToken(await exchangeLoginCode(code, config));
-      } catch (error) {
-        console.error("[@vch-lt/path] Could not complete the Path login.", error);
-      }
-
-      const url = getRequestURL(event);
-      url.searchParams.delete(LOGIN_CODE_PARAM);
-      // A leading "//" would send the browser to another host.
-      await sendRedirect(event, url.pathname.replace(/^\/+/, "/") + url.search);
-      return;
+    } catch (error) {
+      console.error("[@vch-lt/path] Could not complete the Path login.", error);
     }
 
-    const token = query["path-token"];
-    if (typeof token !== "string" || !token) return;
-    storeToken(token);
-
-    // Store in event context so the current SSR render is authenticated without a redirect
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (event as any).context[PATH_TOKEN_CONTEXT_KEY] = token;
+    const url = getRequestURL(event);
+    url.searchParams.delete(LOGIN_CODE_PARAM);
+    // A leading "//" would send the browser to another host.
+    await sendRedirect(event, url.pathname.replace(/^\/+/, "/") + url.search);
   };
 }

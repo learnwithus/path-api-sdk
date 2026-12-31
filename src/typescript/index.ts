@@ -74,17 +74,14 @@ export function pathSDK(config: LearnerAPIConfig) {
     throw new Error("[@vch-lt/path] courseId is required. Pass it in config or set PATH_COURSE_ID in the environment.");
   }
 
-  // Finish a login redirect on first SDK instantiation: exchange ?path-code= for a token, or store
-  // the ?path-token= that older Path servers send. Either is removed from the address bar.
+  // Finish a login redirect on first SDK instantiation: exchange ?path-code= for a token and
+  // remove it from the address bar.
   if (typeof window !== "undefined") {
     const params = new URLSearchParams(window.location.search);
     const urlCode = params.get(LOGIN_CODE_PARAM);
-    const urlToken = params.get("path-token");
-    if (urlCode) startLoginExchange(pathUrl, courseId, urlCode);
-    else if (urlToken) setToken(urlToken);
-    if (urlCode || urlToken) {
+    if (urlCode) {
+      startLoginExchange(pathUrl, courseId, urlCode);
       params.delete(LOGIN_CODE_PARAM);
-      params.delete("path-token");
       const search = params.toString() ? `?${params.toString()}` : "";
       window.history.replaceState(null, "", window.location.pathname + search + window.location.hash);
     }

@@ -73,5 +73,4 @@ Flags require Path 0.12.0 or later.
 - [Changelog](CHANGELOG.md)
 
 After login, Path redirects the learner back with a one-time `?path-code=`, which the SDK exchanges for
-a token that only works for that course. The SDK also still accepts the raw `?path-token=` callback
-of older Path servers.
+a token that only works for that course.

@@ -3,6 +3,16 @@
 The npm package `@vch-lt/path` and the Composer package `vch-lt/path` share versions and release
 from the same tag.
 
+## Unreleased (after the `path-code` release)
+
+Requires a Path server that sends `?path-code=` on login. Against an older server, learners return
+from login signed out.
+
+- Breaking: remove support for the raw `?path-token=` login redirect.
+- Breaking: remove `pathMiddlewareConfig` from `@vch-lt/path/next`. Next.js 16 fails to build a
+  re-exported `config`, so write the matcher in your own `middleware.ts` or `proxy.ts`, as the
+  Next.js guide shows.
+
 ## Unreleased
 
 Works with Path servers from before and after the login change below. Upgrade and redeploy every
