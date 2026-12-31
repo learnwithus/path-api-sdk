@@ -36,7 +36,18 @@ each consuming Nuxt app, so a type error there fails the consumer's own type che
 the relocated Vue harness at `http://localhost:5500`. Connect the Craft example to a test Path
 course through its three environment variables.
 
-Do not add tests or test infrastructure to this repository. Before release, manually exercise:
+CI packs the SDK, installs it in the small apps in `ci/next` and `ci/nuxt`, and builds them with the
+latest Next.js and Nuxt. It also runs weekly, so a framework release that breaks the SDK shows up
+without a commit. To run one locally:
+
+```bash
+npm run build && npm pack --ignore-scripts
+cd ci/nuxt
+npm install --no-package-lock --no-save ../../vch-lt-path-*.tgz
+npm run build
+```
+
+Do not add tests or other test infrastructure to this repository. Before release, manually exercise:
 
 1. Login callback with unrelated query parameters, for both `path-code` and `path-token`, and with an
    expired or already used code.
