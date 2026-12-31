@@ -72,5 +72,7 @@ Flags require Path 0.12.0 or later.
 - [Development and release validation](docs/development.md)
 - [Changelog](CHANGELOG.md)
 
-This release supports Path's current raw `?path-token=` login callback. It does not implement the
-pending PKCE registration/activity API; that protocol requires a later breaking SDK release.
+After login, Path redirects the learner back with a one-time `?path-code=`, which the SDK exchanges for
+a token that only works for that course. The SDK also still accepts the raw `?path-token=` callback
+of older Path servers. It does not implement the pending PKCE registration/activity API; that
+protocol requires a later breaking SDK release.

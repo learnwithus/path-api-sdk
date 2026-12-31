@@ -3,6 +3,27 @@
 The npm package `@vch-lt/path` and the Composer package `vch-lt/path` share versions and release
 from the same tag.
 
+## Unreleased
+
+Works with Path servers from before and after the login change below. Upgrade and redeploy every
+course website before Path starts sending `?path-code=`: earlier SDK versions ignore it, so learners
+return from login signed out.
+
+- Support Path's new login redirect. Path sends a one-time `?path-code=` instead of the learner's
+  session token, and the SDK exchanges it for a token that only works for that course. The raw
+  `?path-token=` redirect still works.
+- Browser: the exchange runs in the background and API calls wait for it. `getToken()` does not, so
+  use `checkAuth()` to find out whether the learner is signed in.
+- Next.js: the middleware now needs the course ID and Path URL. Set `PATH_COURSE_ID` (or
+  `NEXT_PUBLIC_PATH_COURSE_ID`) and `PATH_URL`, or pass them to `createPathMiddleware()`. If you call
+  it from your own middleware, `await` the result.
+- Nuxt: the module needs no changes. `createPathH3Middleware()` takes the same options as the Next.js
+  middleware, and now sends a redirect for `?path-code=`; return early from your own middleware when
+  `event.handled` is true.
+- Nuxt: fix login parameters staying in the address bar on prerendered pages.
+- Other servers: add `exchangeLoginCode()` and `LOGIN_CODE_PARAM` to `@vch-lt/path/server`.
+- PHP: add `PathClient::exchangeLoginCode()`. The Craft module needs no changes.
+
 ## 0.9.0
 
 Requires Path 0.12.0 or later to send flags.

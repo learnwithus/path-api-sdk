@@ -89,8 +89,14 @@ await path.submitProgress("quiz-1", { data: 55, complete: false, flag: current?.
 A bare value cannot carry a flag; use the `{ data, complete, flag }` payload form. The `Progress`
 returned by `submitProgress` includes the stored `flag`.
 
-The browser client consumes `?path-token=`, stores it in the `path_bearer_token` cookie, and removes
-only that query parameter from the address bar. The cookie uses `Path=/`, `SameSite=Lax`, is secure
+### Login redirect
+
+After login, Path returns the learner with a one-time `?path-code=`. Creating the SDK starts exchanging
+it for a bearer token, stores that in the `path_bearer_token` cookie, and removes only that query
+parameter from the address bar. API calls wait for the exchange, so use `checkAuth()` rather than
+`getToken()` to find out whether the learner is signed in. If the exchange fails, the error is logged
+to the console and the learner is not signed in. The `?path-token=` sent by older Path servers is
+stored directly. The cookie uses `Path=/`, `SameSite=Lax`, is secure
 on HTTPS, and remains JavaScript-readable so browser and SSR clients can share it.
 
 ## Generic server
@@ -110,6 +116,25 @@ const path = pathServerSDK({
 
 const state = await path.getLearnerState();
 await path.logout();
+```
+
+Complete the login redirect before rendering. A code works once, so always redirect to a URL without it:
+
+```ts
+import { exchangeLoginCode, LOGIN_CODE_PARAM, TOKEN_STORAGE_KEY } from "@vch-lt/path/server";
+
+const url = new URL(request.originalUrl, "https://course.example");
+const code = url.searchParams.get(LOGIN_CODE_PARAM);
+if (code) {
+  try {
+    const token = await exchangeLoginCode(code, { courseId: "course-id" });
+    response.cookie(TOKEN_STORAGE_KEY, token, { path: "/", sameSite: "lax", secure: true });
+  } catch (error) {
+    console.error(error);
+  }
+  url.searchParams.delete(LOGIN_CODE_PARAM);
+  return response.redirect(url.href);
+}
 ```
 
 The callback receives rotated tokens before response success is checked and receives `null` after a
@@ -138,8 +163,10 @@ export function Status() {
 }
 ```
 
-Install `createPathMiddleware()` (or re-export `pathMiddleware`) so the first server render captures
-the login token. `prefetch` controls server-side state loading. The client hook uses `refresh()`.
+Install `createPathMiddleware({ courseId, pathUrl })` so the first server render after login is
+authenticated. It exchanges the login code, sets the token cookie, and redirects to the same URL
+without the code. Both options fall back to `PATH_COURSE_ID` (or `NEXT_PUBLIC_PATH_COURSE_ID`) and
+`PATH_URL` in the environment; the ready-made `pathMiddleware` export relies on those variables. `prefetch` controls server-side state loading. The client hook uses `refresh()`.
 `useLearnerStore()` remains separate, preventing an unused second request.
 
 ## Nuxt
@@ -152,7 +179,9 @@ export default defineNuxtConfig({
 });
 ```
 
-The module supplies the universal `usePath()` composable and token middleware. Read methods return
+The module supplies the universal `usePath()` composable and the middleware that completes the login
+redirect: it exchanges the login code, sets the token cookie, and redirects to the same URL without
+the code. On static hosting, the client plugin does this in the browser instead. Read methods return
 Nuxt `AsyncData`; action methods return promises. Server routes can call
 `pathNuxtSDK(event, config)` directly. Learner-store reads remain separate from learner-state reads.
 

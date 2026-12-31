@@ -38,7 +38,8 @@ course through its three environment variables.
 
 Do not add tests or test infrastructure to this repository. Before release, manually exercise:
 
-1. Login callback token capture with unrelated query parameters.
+1. Login callback with unrelated query parameters, for both `path-code` and `path-token`, and with an
+   expired or already used code.
 2. Browser, generic SSR, Next, Nuxt, and Craft learner state.
 3. Read-only attributes on the authenticated user.
 4. Progress reads and writes, including incomplete saved data.
@@ -48,6 +49,6 @@ Do not add tests or test infrastructure to this repository. Before release, manu
 8. Expired tokens and denied course access.
 9. Unavailable Path and the resulting stable logged-out/SSR redirect behavior.
 
-Inspect both npm and Composer archives before publishing. This release supports only the existing
-raw `path-token` callback. PKCE registration/activity support is deferred to a later breaking
+Inspect both npm and Composer archives before publishing. The SDK supports the
+`path-code` callback and the raw `path-token` callback of older Path servers. PKCE registration/activity support is deferred to a later breaking
 release.
