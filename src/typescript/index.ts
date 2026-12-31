@@ -55,6 +55,7 @@ export function pathSDK(config: LearnerAPIConfig) {
   const pathUrl =
     config.pathUrl ??
     meta.VITE_PATH_URL ??
+    (typeof process !== "undefined" ? process.env.NEXT_PUBLIC_PATH_URL : undefined) ??
     (typeof process !== "undefined" ? process.env.PATH_URL : undefined) ??
     "https://path.vchlearn.ca";
   const courseUrl =

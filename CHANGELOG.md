@@ -21,12 +21,14 @@ return from login signed out.
   `?path-token=` redirect still works.
 - Browser: the exchange runs in the background and API calls wait for it. `getToken()` does not, so
   use `checkAuth()` to find out whether the learner is signed in.
-- Next.js: the middleware now needs the course ID and Path URL. Set `PATH_COURSE_ID` (or
-  `NEXT_PUBLIC_PATH_COURSE_ID`) and `PATH_URL`, or pass them to `createPathMiddleware()`. If you call
-  it from your own middleware, `await` the result.
-- Nuxt: the module needs no changes. `createPathH3Middleware()` takes the same options as the Next.js
-  middleware, and now sends a redirect for `?path-code=`; return early from your own middleware when
-  `event.handled` is true.
+- Next.js: sites with `NEXT_PUBLIC_PATH_COURSE_ID` or `PATH_COURSE_ID` in the environment need no
+  changes. If you set `courseId` or `pathUrl` in code, pass them to `createPathMiddleware()` too,
+  because the middleware can't see the props you give `PathProvider`.
+- Next.js: add `NEXT_PUBLIC_PATH_URL`, which sets the Path server for the browser, server, and
+  middleware. `PATH_URL` still works on the server, but the browser can't read it.
+- Nuxt: the module needs no changes. If you use `createPathH3Middleware()` without the module, pass it
+  `courseId` or set `PATH_COURSE_ID`. It now sends a redirect for `?path-code=`; return early from your
+  own middleware when `event.handled` is true.
 - Nuxt: fix login parameters staying in the address bar on prerendered pages.
 - Nuxt: fix builds failing on Nuxt 4.7 with "Importing directly from module entry-points is not
   allowed". If your server routes use `pathNuxtSDK`, import it from the new `@vch-lt/path/nuxt/server`.

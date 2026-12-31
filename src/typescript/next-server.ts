@@ -42,8 +42,8 @@ export type { ServerSDKConfig } from "./server-core.js";
  *
  * If the exchange fails, the error is logged and the redirect happens without setting the cookie.
  *
- * The exchange needs the course ID and Path URL. Pass them here, or set PATH_COURSE_ID (or
- * NEXT_PUBLIC_PATH_COURSE_ID) and PATH_URL in the environment.
+ * With NEXT_PUBLIC_PATH_COURSE_ID set in the environment, use the ready-made `pathMiddleware`. If you
+ * pass `courseId` or `pathUrl` to the SDK in code instead, pass them here too.
  *
  * @example
  * ```ts
@@ -161,21 +161,28 @@ export async function pathServerSDK(config: ServerSDKConfig) {
 }
 
 /**
- * Pre-built Next.js middleware instance. Re-export from your middleware.ts:
+ * Pre-built Next.js middleware instance. Use it in your middleware.ts (proxy.ts from Next.js 16).
+ * Next.js reads `config` at build time, so write the matcher out rather than importing it:
  *
  * ```ts
  * // middleware.ts
- * export { pathMiddleware as default, pathMiddlewareConfig as config } from '@vch-lt/path/next';
+ * import { pathMiddleware } from '@vch-lt/path/next';
+ *
+ * export default pathMiddleware;
+ *
+ * export const config = {
+ *   matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+ * };
  * ```
  *
- * It takes the course ID and Path URL from the environment. Use `createPathMiddleware(config)` to
+ * It takes the course ID and Path URL from NEXT_PUBLIC_PATH_COURSE_ID and NEXT_PUBLIC_PATH_URL. Use `createPathMiddleware(config)` to
  * pass them in code.
  */
 export const pathMiddleware = createPathMiddleware();
 
 /**
  * Default middleware matcher config — excludes Next.js internals and static files.
- * Re-export as `config` from your middleware.ts alongside `pathMiddleware`.
+ * Next.js rejects a re-exported `config`, so copy this matcher into your middleware.ts.
  */
 export const pathMiddlewareConfig = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
@@ -187,7 +194,7 @@ export const pathMiddlewareConfig = {
 
 export interface PathProviderProps {
   children: ReactNode;
-  /** Path backend URL (default: https://path.vchlearn.ca) */
+  /** Path backend URL. Falls back to NEXT_PUBLIC_PATH_URL env var, then https://path.vchlearn.ca. */
   pathUrl?: string;
   /** Course ID. Falls back to NEXT_PUBLIC_PATH_COURSE_ID env var. */
   courseId?: string;
