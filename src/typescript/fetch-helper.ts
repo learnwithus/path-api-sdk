@@ -2,6 +2,7 @@ import { parseCookie, stringifySetCookie } from "cookie";
 import type { APIError } from "./types.js";
 import { TOKEN_STORAGE_KEY } from "./constants.js";
 import { requestLoginToken } from "./login-code.js";
+import { PathRequestError } from "./request-error.js";
 
 /**
  * Options for making API requests
@@ -50,6 +51,7 @@ export function getToken(): string | null {
 
 let _loginCode: string | null = null;
 let _pendingLogin: Promise<void> | null = null;
+let _loginError: unknown = null;
 
 /**
  * Exchange a login code in the background. `apiRequest` waits for it, so callers don't have to.
@@ -59,8 +61,14 @@ export function startLoginExchange(pathUrl: string, courseId: string, code: stri
   if (code === _loginCode) return;
   _loginCode = code;
   _pendingLogin = requestLoginToken(pathUrl, courseId, code).then(setToken, (error: unknown) => {
+    _loginError = error;
     console.error("[@vch-lt/path] Could not complete the Path login.", error);
   });
+}
+
+/** Why this page's login exchange failed, or null. Sending the learner back to login could loop. */
+export function getLoginError(): unknown {
+  return _loginError;
 }
 
 /**
@@ -110,7 +118,7 @@ export async function apiRequest<T = unknown>(url: string, options: FetchOptions
 
   if (!response.ok) {
     const error = await parseError(response);
-    throw new Error(error.message || "Request failed");
+    throw new PathRequestError(error.message || "Request failed", response.status);
   }
 
   if (response.headers.get("content-type")?.includes("application/json")) {

@@ -1,4 +1,4 @@
-import { defineNuxtModule, createResolver, addImportsDir, addPlugin, addServerHandler } from "@nuxt/kit";
+import { defineNuxtModule, createResolver, addImportsDir, addPlugin, addRouteMiddleware, addServerHandler } from "@nuxt/kit";
 import type { H3Event } from "h3";
 import { LOGIN_CODE_PARAM, PATH_TOKEN_CONTEXT_KEY, TOKEN_STORAGE_KEY } from "./constants.js";
 import { exchangeLoginCode } from "./server-core.js";
@@ -8,6 +8,8 @@ export type { ServerSDKInstance };
 export type {
   AuthenticatedUser,
   LearnerState,
+  LearnerStateOptions,
+  SignedInLearnerState,
   LearnerAttributes,
   LearnerAttributeValue,
   Progress,
@@ -37,6 +39,19 @@ export { TOKEN_STORAGE_KEY } from "./constants.js";
 export interface ModuleOptions {
   courseId: string;
   pathUrl?: string;
+  /** Your course website's URL. Only needed if the server can't tell it from the request, as behind some proxies. */
+  courseUrl?: string;
+  /**
+   * Require sign-in on every page (default: false). To require it on some pages only, leave this off
+   * and add `definePageMeta({ middleware: "require-learner" })` to them.
+   * For rules of your own, call `requireLearner(to)` in your route middleware.
+   */
+  requireLearner?: boolean;
+  /**
+   * Load learner state while rendering each page on the server (default: true). When false, the
+   * browser loads it after the page mounts, unless the page asks for it sooner.
+   */
+  prefetch?: boolean;
 }
 
 /**
@@ -61,7 +76,7 @@ export default defineNuxtModule<ModuleOptions>({
   },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   setup(options: ModuleOptions, nuxt: any) {
-    const { courseId } = options;
+    const { courseId, courseUrl = "", prefetch = true } = options;
     const pathUrl = options.pathUrl || "https://path.vchlearn.ca";
 
     if (!courseId) {
@@ -69,7 +84,7 @@ export default defineNuxtModule<ModuleOptions>({
     }
 
     // Expose config to runtime files via Nuxt's runtimeConfig system
-    nuxt.options.runtimeConfig.public.pathSDK = { courseId, pathUrl };
+    nuxt.options.runtimeConfig.public.pathSDK = { courseId, pathUrl, courseUrl, prefetch };
 
     // Resolve paths to the runtime files (relative to this file in dist/)
     const resolver = createResolver(import.meta.url);
@@ -88,6 +103,17 @@ export default defineNuxtModule<ModuleOptions>({
       src: resolver.resolve("./nuxt-runtime/plugin.client"),
       mode: "client",
     });
+
+    // Loads the learner state that usePath() shares
+    addPlugin(resolver.resolve("./nuxt-runtime/plugin"));
+
+    // Sends signed-out learners to the Path login page. The named one stays available when sign-in is
+    // required everywhere, so pages that also ask for it keep working.
+    const requireLearner = resolver.resolve("./nuxt-runtime/middleware/require-learner");
+    addRouteMiddleware({ name: "require-learner", path: requireLearner });
+    if (options.requireLearner) {
+      addRouteMiddleware({ name: "require-learner-global", path: requireLearner, global: true });
+    }
   },
 });
 

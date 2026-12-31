@@ -85,6 +85,19 @@ export interface LearnerState {
   progress: Progress[];
 }
 
+/** Learner state of a signed-in learner, as returned by `requireLearner()`. */
+export interface SignedInLearnerState extends LearnerState {
+  user: AuthenticatedUser;
+}
+
+export interface LearnerStateOptions {
+  /**
+   * Throw when Path can't be reached or returns an error, instead of returning the logged-out state.
+   * A learner who isn't signed in, or isn't enrolled, still gets the logged-out state.
+   */
+  throwOnError?: boolean;
+}
+
 /**
  * Payload form for `submitProgress`, to send a value, completeness, and an optional flag together.
  *

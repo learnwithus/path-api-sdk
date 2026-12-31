@@ -1,11 +1,13 @@
 import type {
   AuthenticatedUser,
   LearnerState,
+  LearnerStateOptions,
   Progress,
   SubmitProgressInput,
   LearnerStore,
 } from "./types.js";
 import { requestLoginToken } from "./login-code.js";
+import { isSignedOutError, PathRequestError } from "./request-error.js";
 import { toSubmitBody } from "./submit-payload.js";
 import {
   emptyLearnerState,
@@ -67,7 +69,7 @@ async function serverFetch<T>(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: "Request failed" }));
-    throw new Error(error.message || "Request failed");
+    throw new PathRequestError(error.message || "Request failed", response.status);
   }
 
   if (response.headers.get("content-type")?.includes("application/json")) {
@@ -89,7 +91,9 @@ export function createServerSDK(
     if (onTokenChange) await onTokenChange(newToken);
   };
 
-  const getLearnerState = async (): Promise<LearnerState> => {
+  const getLearnerState = async ({ throwOnError = false }: LearnerStateOptions = {}): Promise<LearnerState> => {
+    // Without a token Path can only answer "signed out".
+    if (!currentToken) return emptyLearnerState();
     try {
       const response = await serverFetch<LearnerOverviewResponse>(
         `${pathUrl}/api/v1/learner?courseId=${courseId}`,
@@ -97,7 +101,8 @@ export function createServerSDK(
         handleTokenChange,
       );
       return toLearnerState(response);
-    } catch {
+    } catch (error) {
+      if (throwOnError && !isSignedOutError(error)) throw error;
       return emptyLearnerState();
     }
   };
@@ -123,7 +128,10 @@ export function createServerSDK(
       return `${pathUrl}/learner/login?courseId=${courseId}&callbackUrl=${callback}`;
     },
 
-    /** Get the complete learner state. Any request failure resolves to the stable logged-out state. */
+    /**
+     * Get the complete learner state. Any request failure resolves to the stable logged-out state,
+     * unless you pass `{ throwOnError: true }`.
+     */
     getLearnerState,
 
     /** Return the authenticated learner, including read-only course attributes, or null. */

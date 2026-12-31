@@ -8,6 +8,8 @@ import type { LearnerState, LearnerAPIConfig, Progress, SubmitProgressInput, Lea
 export type {
   AuthenticatedUser,
   LearnerState,
+  LearnerStateOptions,
+  SignedInLearnerState,
   LearnerAttributes,
   LearnerAttributeValue,
   LearnerAPIConfig,

@@ -89,6 +89,19 @@ await path.submitProgress("quiz-1", { data: 55, complete: false, flag: current?.
 A bare value cannot carry a flag; use the `{ data, complete, flag }` payload form. The `Progress`
 returned by `submitProgress` includes the stored `flag`.
 
+### Require sign-in
+
+`requireLearner()` returns the signed-in learner's state, or sends the learner to the Path login page
+and back to the page they were on:
+
+```ts
+const { user, progress } = await path.requireLearner();
+```
+
+It throws if Path can't be reached, so an outage never sends learners to log in again. To handle that
+yourself, call `getLearnerState({ throwOnError: true })`, which returns the logged-out state only when
+the learner really isn't signed in or enrolled.
+
 ### Login redirect
 
 After login, Path returns the learner with a one-time `?path-code=`. Creating the SDK starts exchanging
@@ -190,6 +203,24 @@ export function Status() {
 }
 ```
 
+To require sign-in, call `requireLearner()` in a Server Component. It redirects signed-out learners to
+the Path login page:
+
+```tsx
+import { pathServerSDK } from "@vch-lt/path/next";
+
+export default async function ModulePage() {
+  const path = await pathServerSDK();
+  const { user } = await path.requireLearner("/modules/1");
+  return <h1>Welcome, {user.firstName}</h1>;
+}
+```
+
+The argument is where to return after login. Server Components can't read the current URL, so without
+it learners return to the course URL. If Path can't be reached, `requireLearner()` throws and Next.js
+shows your `error.tsx`. Call it in each page rather than only in a layout, because Next.js doesn't
+rerun layouts when moving between pages.
+
 You can pass `courseId`, `courseUrl`, and `pathUrl` to `PathProvider` in code instead. The middleware
 runs separately and can't see those props, so pass `courseId` and `pathUrl` to it as well:
 
@@ -214,12 +245,74 @@ export default defineNuxtConfig({
 });
 ```
 
-The module supplies the universal `usePath()` composable and the middleware that completes the login
+`usePath()` returns learner state that is reactive and shared by the whole app:
+
+```vue
+<script setup lang="ts">
+const { user, getProgress, submitProgress } = usePath();
+</script>
+
+<template>
+  <button v-if="user" @click="submitProgress('module-1')">
+    {{ getProgress("module-1")?.complete ? "Done" : "Mark as done" }}
+  </button>
+</template>
+```
+
+It includes `user`, `course`, `milestones`, `progress`, `isLoading`, and `refresh()`. The module loads the
+state while rendering on the server, so there is nothing to fetch yourself, and `submitProgress()` and
+`logout()` update it. Set `path: { prefetch: false }` to load it in the browser after the page mounts.
+
+#### Require sign-in in Nuxt
+
+To require it on every page:
+
+```ts
+// nuxt.config.ts
+path: { courseId: process.env.PATH_COURSE_ID!, requireLearner: true },
+```
+
+To require it on some pages only, add the module's route middleware to them. Nuxt also accepts a list,
+which runs in order, so it combines with your own middleware:
+
+```ts
+definePageMeta({ middleware: "require-learner" });
+```
+
+For rules of your own, call `requireLearner(to)` in your route middleware. It returns `false` when it
+is redirecting to login, and your middleware must return that to stop:
+
+```ts
+// middleware/course.global.ts
+export default defineNuxtRouteMiddleware(async (to) => {
+  if (to.path === "/about") return;
+  if (!(await requireLearner(to))) return false;
+
+  // The learner is signed in from here on.
+  const { getProgress } = usePath();
+  if (to.path === "/module-2" && !getProgress("module-1")?.complete) return navigateTo("/module-1");
+});
+```
+
+After login, learners return to the page they were opening. To send them elsewhere, pass
+`requireLearner(to, { returnTo: "/dashboard" })`. Path only returns learners to URLs allowed in the
+course's settings, so add the address of each environment there.
+
+If Path can't be reached, protected pages show Nuxt's error page with status 503. If your server runs
+behind a proxy that changes the host, set `path: { courseUrl }` so learners return to the right
+address.
+
+This protects pages, not your own server routes: check `(await pathNuxtSDK(event, config)).checkAuth()` in
+those. The prerendered HTML of a protected page is public. The check runs in the browser there, so don't put
+anything private in it.
+
+The module also supplies the middleware that completes the login
 redirect: it exchanges the login code, sets the token cookie, and redirects to the same URL without
-the code. On static hosting, the client plugin does this in the browser instead. Read methods return
-Nuxt `AsyncData`; action methods return promises. On prerendered pages the read methods fetch in the
+the code. On static hosting, the client plugin does this in the browser instead. `checkAuth()` and
+`getLearnerState()` return the shared state as Nuxt `AsyncData`, for pages that need to await it. On prerendered pages the read methods fetch in the
 browser, because the build has no signed-in learner. Server routes can call
 `pathNuxtSDK(event, config)` from `@vch-lt/path/nuxt/server`. Learner-store reads remain separate from learner-state reads.
 
-With any adapter, a failed learner-state read looks logged out. An SSR guard such as
-`if (!state.user) redirect(...)` also redirects when Path is unavailable.
+With any adapter, a failed learner-state read looks logged out unless you pass
+`{ throwOnError: true }`. A guard of your own such as `if (!state.user) redirect(...)` therefore also
+redirects when Path is unavailable; the built-in ways to require sign-in don't.
