@@ -142,7 +142,34 @@ successful logout.
 
 ## Next.js
 
-Use `PathProvider` and hooks from `@vch-lt/path/next`:
+Set the course in the environment. The `NEXT_PUBLIC_` prefix matters, because the SDK also runs in
+the browser:
+
+```bash
+# .env
+NEXT_PUBLIC_PATH_COURSE_ID=your-course-id
+NEXT_PUBLIC_PATH_COURSE_URL=https://your-course-site.com
+
+# Only to use a Path server other than https://path.vchlearn.ca
+NEXT_PUBLIC_PATH_URL=https://path.example
+```
+
+Add the middleware, which completes the login redirect: it exchanges the login code, sets the token
+cookie, and redirects to the same URL without the code, so the first server render is authenticated.
+From Next.js 16, name the file `proxy.ts`.
+
+```ts
+// middleware.ts
+import { pathMiddleware } from "@vch-lt/path/next";
+
+export default pathMiddleware;
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};
+```
+
+Then use `PathProvider` and hooks from `@vch-lt/path/next`:
 
 ```tsx
 // app/layout.tsx
@@ -163,10 +190,18 @@ export function Status() {
 }
 ```
 
-Install `createPathMiddleware({ courseId, pathUrl })` so the first server render after login is
-authenticated. It exchanges the login code, sets the token cookie, and redirects to the same URL
-without the code. Both options fall back to `PATH_COURSE_ID` (or `NEXT_PUBLIC_PATH_COURSE_ID`) and
-`PATH_URL` in the environment; the ready-made `pathMiddleware` export relies on those variables. `prefetch` controls server-side state loading. The client hook uses `refresh()`.
+You can pass `courseId`, `courseUrl`, and `pathUrl` to `PathProvider` in code instead. The middleware
+runs separately and can't see those props, so pass `courseId` and `pathUrl` to it as well:
+
+```ts
+import { createPathMiddleware } from "@vch-lt/path/next";
+
+export default createPathMiddleware({ courseId: "your-course-id" });
+```
+
+To combine it with your own middleware, `await` it and return its response when there is one.
+
+`prefetch` controls server-side state loading. The client hook uses `refresh()`.
 `useLearnerStore()` remains separate, preventing an unused second request.
 
 ## Nuxt
