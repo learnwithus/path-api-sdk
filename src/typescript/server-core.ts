@@ -27,7 +27,8 @@ export interface ServerSDKConfig {
 }
 
 function resolveConfig(config: ServerSDKConfig) {
-  const pathUrl = config.pathUrl || process.env.PATH_URL || "https://path.vchlearn.ca";
+  const pathUrl =
+    config.pathUrl || process.env.NEXT_PUBLIC_PATH_URL || process.env.PATH_URL || "https://path.vchlearn.ca";
   const courseId = config.courseId || process.env.NEXT_PUBLIC_PATH_COURSE_ID || process.env.PATH_COURSE_ID || "";
   if (!courseId) {
     throw new Error("[@vch-lt/path] courseId is required. Pass it in config or set PATH_COURSE_ID in the environment.");
