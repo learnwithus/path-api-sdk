@@ -3,6 +3,33 @@
 The npm package `@vch-lt/path` and the Composer package `vch-lt/path` share versions and release
 from the same tag.
 
+## Unreleased
+
+Works with Path servers from before and after the login change below. Upgrade and redeploy every
+course website before Path starts sending `?path-code=`: earlier SDK versions ignore it, so learners
+return from login signed out.
+
+- Support Path's new login redirect. Path sends a one-time `?path-code=` instead of the learner's
+  session token, and the SDK exchanges it for a token that only works for that course. The raw
+  `?path-token=` redirect still works.
+- Browser: the exchange runs in the background and API calls wait for it. `getToken()` does not, so
+  use `checkAuth()` to find out whether the learner is signed in.
+- Next.js: sites with `NEXT_PUBLIC_PATH_COURSE_ID` or `PATH_COURSE_ID` in the environment need no
+  changes. If you set `courseId` or `pathUrl` in code, pass them to `createPathMiddleware()` too,
+  because the middleware can't see the props you give `PathProvider`.
+- Next.js: add `NEXT_PUBLIC_PATH_URL`, which sets the Path server for the browser, server, and
+  middleware. `PATH_URL` still works on the server, but the browser can't read it.
+- Nuxt: the module needs no changes. If you use `createPathH3Middleware()` without the module, pass it
+  `courseId` or set `PATH_COURSE_ID`. It now sends a redirect for `?path-code=`; return early from your
+  own middleware when `event.handled` is true.
+- Nuxt: fix login parameters staying in the address bar on prerendered pages.
+- Nuxt: fix builds failing on Nuxt 4.7 with "Importing directly from module entry-points is not
+  allowed". If your server routes use `pathNuxtSDK`, import it from the new `@vch-lt/path/nuxt/server`.
+- Nuxt: fix `usePath()` showing signed-in learners as signed out on prerendered pages. Learner data is
+  now fetched in the browser there, instead of reusing the signed-out result from the build.
+- Other servers: add `exchangeLoginCode()` and `LOGIN_CODE_PARAM` to `@vch-lt/path/server`.
+- PHP: add `PathClient::exchangeLoginCode()`. The Craft module needs no changes.
+
 ## 0.9.0
 
 Requires Path 0.12.0 or later to send flags.

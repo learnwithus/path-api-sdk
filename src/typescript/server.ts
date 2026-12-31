@@ -27,7 +27,8 @@ export type {
   LearnerStoreValue,
 } from "./types.js";
 export type { ServerSDKConfig } from "./server-core.js";
-export { TOKEN_STORAGE_KEY } from "./constants.js";
+export { exchangeLoginCode } from "./server-core.js";
+export { LOGIN_CODE_PARAM, TOKEN_STORAGE_KEY } from "./constants.js";
 
 export interface ServerSDKOptions extends ServerSDKConfig {
   /**

@@ -6,7 +6,8 @@ import type {
   AuthenticatedUser,
   LearnerState,
 } from "./types.js";
-import { apiRequest, setToken, getToken } from "./fetch-helper.js";
+import { apiRequest, setToken, startLoginExchange } from "./fetch-helper.js";
+import { LOGIN_CODE_PARAM } from "./constants.js";
 import { toSubmitBody } from "./submit-payload.js";
 import {
   emptyLearnerState,
@@ -48,24 +49,13 @@ export function getProgress(state: LearnerState, milestoneSlug: string): Progres
  * ```
  */
 export function pathSDK(config: LearnerAPIConfig) {
-  // Read ?path-token= from the URL on first SDK instantiation (login redirect)
-  if (typeof window !== "undefined") {
-    const params = new URLSearchParams(window.location.search);
-    const urlToken = params.get("path-token");
-    if (urlToken) {
-      setToken(urlToken);
-      params.delete("path-token");
-      const search = params.toString() ? `?${params.toString()}` : "";
-      window.history.replaceState(null, "", window.location.pathname + search + window.location.hash);
-    }
-  }
-
   // import.meta.env is Vite's way of exposing VITE_-prefixed env vars to the browser.
   // process.env.NEXT_PUBLIC_* must be referenced as a literal expression so Next.js webpack can inline them.
   const meta = typeof import.meta !== "undefined" ? ((import.meta as { env?: Record<string, string> }).env ?? {}) : {};
   const pathUrl =
     config.pathUrl ??
     meta.VITE_PATH_URL ??
+    (typeof process !== "undefined" ? process.env.NEXT_PUBLIC_PATH_URL : undefined) ??
     (typeof process !== "undefined" ? process.env.PATH_URL : undefined) ??
     "https://path.vchlearn.ca";
   const courseUrl =
@@ -82,6 +72,22 @@ export function pathSDK(config: LearnerAPIConfig) {
     "";
   if (!courseId) {
     throw new Error("[@vch-lt/path] courseId is required. Pass it in config or set PATH_COURSE_ID in the environment.");
+  }
+
+  // Finish a login redirect on first SDK instantiation: exchange ?path-code= for a token, or store
+  // the ?path-token= that older Path servers send. Either is removed from the address bar.
+  if (typeof window !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = params.get(LOGIN_CODE_PARAM);
+    const urlToken = params.get("path-token");
+    if (urlCode) startLoginExchange(pathUrl, courseId, urlCode);
+    else if (urlToken) setToken(urlToken);
+    if (urlCode || urlToken) {
+      params.delete(LOGIN_CODE_PARAM);
+      params.delete("path-token");
+      const search = params.toString() ? `?${params.toString()}` : "";
+      window.history.replaceState(null, "", window.location.pathname + search + window.location.hash);
+    }
   }
 
   const getLearnerState = async (): Promise<LearnerState> => {

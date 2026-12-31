@@ -12,6 +12,7 @@ export default defineConfig({
         "next-client": resolve(__dirname, "src/typescript/next-client.ts"),
         server: resolve(__dirname, "src/typescript/server.ts"),
         nuxt: resolve(__dirname, "src/typescript/nuxt.ts"),
+        "nuxt-server": resolve(__dirname, "src/typescript/nuxt-server.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,

@@ -36,9 +36,21 @@ each consuming Nuxt app, so a type error there fails the consumer's own type che
 the relocated Vue harness at `http://localhost:5500`. Connect the Craft example to a test Path
 course through its three environment variables.
 
-Do not add tests or test infrastructure to this repository. Before release, manually exercise:
+CI packs the SDK, installs it in the small apps in `ci/next` and `ci/nuxt`, and builds them with the
+latest Next.js and Nuxt. It also runs weekly, so a framework release that breaks the SDK shows up
+without a commit. To run one locally:
 
-1. Login callback token capture with unrelated query parameters.
+```bash
+npm run build && npm pack --ignore-scripts
+cd ci/nuxt
+npm install --no-package-lock --no-save ../../vch-lt-path-*.tgz
+npm run build
+```
+
+Do not add tests or other test infrastructure to this repository. Before release, manually exercise:
+
+1. Login callback with unrelated query parameters, for both `path-code` and `path-token`, and with an
+   expired or already used code.
 2. Browser, generic SSR, Next, Nuxt, and Craft learner state.
 3. Read-only attributes on the authenticated user.
 4. Progress reads and writes, including incomplete saved data.
@@ -48,6 +60,5 @@ Do not add tests or test infrastructure to this repository. Before release, manu
 8. Expired tokens and denied course access.
 9. Unavailable Path and the resulting stable logged-out/SSR redirect behavior.
 
-Inspect both npm and Composer archives before publishing. This release supports only the existing
-raw `path-token` callback. PKCE registration/activity support is deferred to a later breaking
-release.
+Inspect both npm and Composer archives before publishing. The SDK supports the
+`path-code` callback and the raw `path-token` callback of older Path servers.

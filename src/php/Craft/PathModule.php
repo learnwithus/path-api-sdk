@@ -8,6 +8,7 @@ use Craft;
 use craft\helpers\App;
 use craft\web\Application;
 use craft\web\twig\variables\CraftVariable;
+use VchLt\Path\Exception\PathException;
 use yii\base\Event;
 use yii\base\InvalidConfigException;
 use yii\base\Module;
@@ -53,7 +54,7 @@ final class PathModule extends Module
         });
 
         Event::on(Application::class, Application::EVENT_BEFORE_REQUEST, function (): void {
-            $this->captureLoginToken();
+            $this->completeLogin();
         });
     }
 
@@ -63,20 +64,29 @@ final class PathModule extends Module
         return $this->get('path');
     }
 
-    private function captureLoginToken(): void
+    private function completeLogin(): void
     {
         $request = Craft::$app->getRequest();
         if ($request->getIsConsoleRequest()) {
             return;
         }
+        $code = $request->getQueryParam('path-code');
         $token = $request->getQueryParam('path-token');
-        if (!is_string($token) || $token === '') {
+        if (is_string($code) && $code !== '') {
+            try {
+                $this->getPath()->getClient()->exchangeLoginCode($code);
+            } catch (PathException $exception) {
+                Craft::error('Could not complete the Path login: ' . $exception->getMessage(), __METHOD__);
+            }
+        } elseif (is_string($token) && $token !== '') {
+            // Older Path servers send the token itself.
+            (new CraftTokenStorage())->setToken($token);
+        } else {
             return;
         }
 
-        (new CraftTokenStorage())->setToken($token);
         $response = Craft::$app->getResponse();
-        $response->redirect(self::withoutPathToken($request->getAbsoluteUrl()), 303);
+        $response->redirect(self::withoutLoginParams($request->getAbsoluteUrl()), 303);
         $response->send();
         Craft::$app->end();
     }
@@ -87,7 +97,7 @@ final class PathModule extends Module
         return is_string($resolved) ? $resolved : '';
     }
 
-    private static function withoutPathToken(string $url): string
+    private static function withoutLoginParams(string $url): string
     {
         $parts = parse_url($url);
         if ($parts === false) {
@@ -96,7 +106,7 @@ final class PathModule extends Module
         $pairs = isset($parts['query']) ? explode('&', $parts['query']) : [];
         $pairs = array_values(array_filter($pairs, static function (string $pair): bool {
             $name = explode('=', $pair, 2)[0];
-            return rawurldecode($name) !== 'path-token';
+            return !in_array(rawurldecode($name), ['path-code', 'path-token'], true);
         }));
 
         $authority = '';

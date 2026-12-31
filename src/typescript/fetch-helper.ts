@@ -1,6 +1,7 @@
 import { parseCookie, stringifySetCookie } from "cookie";
 import type { APIError } from "./types.js";
 import { TOKEN_STORAGE_KEY } from "./constants.js";
+import { requestLoginToken } from "./login-code.js";
 
 /**
  * Options for making API requests
@@ -37,13 +38,29 @@ export function setToken(token: string | null): void {
 }
 
 /**
- * Retrieve the bearer token from memory or the cookie.
+ * Retrieve the bearer token from memory or the cookie. Right after a login redirect the token is
+ * still being fetched, so use `checkAuth()` to find out whether the learner is signed in.
  */
 export function getToken(): string | null {
   if (!_token && typeof document !== "undefined") {
     _token = parseCookie(document.cookie)[TOKEN_STORAGE_KEY] ?? null;
   }
   return _token;
+}
+
+let _loginCode: string | null = null;
+let _pendingLogin: Promise<void> | null = null;
+
+/**
+ * Exchange a login code in the background. `apiRequest` waits for it, so callers don't have to.
+ * Repeat calls with the same code are ignored, because a code only works once.
+ */
+export function startLoginExchange(pathUrl: string, courseId: string, code: string): void {
+  if (code === _loginCode) return;
+  _loginCode = code;
+  _pendingLogin = requestLoginToken(pathUrl, courseId, code).then(setToken, (error: unknown) => {
+    console.error("[@vch-lt/path] Could not complete the Path login.", error);
+  });
 }
 
 /**
@@ -74,6 +91,7 @@ async function parseError(response: Response): Promise<APIError> {
  */
 export async function apiRequest<T = unknown>(url: string, options: FetchOptions = {}): Promise<T> {
   const { method = "GET", body } = options;
+  await _pendingLogin;
   const token = getToken();
 
   const response = await fetch(url, {

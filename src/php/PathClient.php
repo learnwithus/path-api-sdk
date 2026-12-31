@@ -69,6 +69,21 @@ final class PathClient
     }
 
     /**
+     * Exchange the one-time `path-code` query parameter from a Path login redirect for the learner's
+     * bearer token, and save it in the token storage. A code works once and expires shortly after
+     * Path issues it. Redirect to the same URL without the code afterwards.
+     */
+    public function exchangeLoginCode(string $code): void
+    {
+        $response = $this->requestJson('POST', '/api/v1/learner/exchange', ['code' => $code], authenticate: false);
+        $token = $response['token'] ?? null;
+        if (!is_string($token) || $token === '') {
+            throw new ResponseException('Path returned no token for the login code.');
+        }
+        $this->tokenStorage->setToken($token);
+    }
+
+    /**
      * Submit progress for a milestone. A bare input is the milestone value; an `object` milestone's
      * value is an associative array keyed by field. Use ProgressSubmission to set completeness
      * separately, to attach a MilestoneFlag, or for a data-less completion milestone. A submission
@@ -143,9 +158,9 @@ final class PathClient
     }
 
     /** @param array<string, mixed>|null $body @return array<string, mixed> */
-    private function requestJson(string $method, string $path, ?array $body = null): array
+    private function requestJson(string $method, string $path, ?array $body = null, bool $authenticate = true): array
     {
-        $response = $this->request($method, $path, $body);
+        $response = $this->request($method, $path, $body, $authenticate);
         try {
             $decoded = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException $exception) {
@@ -158,14 +173,18 @@ final class PathClient
     }
 
     /** @param array<string, mixed>|null $body */
-    private function request(string $method, string $path, ?array $body = null): ResponseInterface
-    {
+    private function request(
+        string $method,
+        string $path,
+        ?array $body = null,
+        bool $authenticate = true,
+    ): ResponseInterface {
         $query = http_build_query(['courseId' => $this->config->courseId], '', '&', PHP_QUERY_RFC3986);
         $url = rtrim($this->config->pathUrl, '/') . $path . '?' . $query;
         $request = $this->requestFactory->createRequest($method, $url)
             ->withHeader('Accept', 'application/json');
 
-        $token = $this->tokenStorage->getToken();
+        $token = $authenticate ? $this->tokenStorage->getToken() : null;
         if ($token !== null && $token !== '') {
             $request = $request->withHeader('Authorization', 'Bearer ' . $token);
         }

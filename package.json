@@ -25,6 +25,11 @@
       "types": "./dist/nuxt.d.ts",
       "import": "./dist/nuxt.js",
       "default": "./dist/nuxt.js"
+    },
+    "./nuxt/server": {
+      "types": "./dist/nuxt-server.d.ts",
+      "import": "./dist/nuxt-server.js",
+      "default": "./dist/nuxt-server.js"
     }
   },
   "peerDependencies": {

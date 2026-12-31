@@ -57,11 +57,35 @@ logged-out failure behavior.
 - `getLearnerState(): LearnerState`
 - `checkAuth(): ?AuthenticatedUser`
 - `getLoginUrl(?string $callbackUrl = null): string`
+- `exchangeLoginCode(string $code): void`
 - `submitProgress(string $milestoneSlug, mixed $input = null): Progress`
 - `getLearnerStore(): array`
 - `updateLearnerStore(array $values): array`
 - `logout(): void`
 - `getProgress(LearnerState $state, string $milestoneSlug): ?Progress`
+
+After login, Path returns the learner with a one-time `path-code` query parameter. Pass it to
+`exchangeLoginCode()`, which saves the learner's token in the token storage, then save the token in
+your cookie and redirect to the same URL without the code. A code works once. The Craft module does
+this for you.
+
+```php
+$code = $_GET['path-code'] ?? null;
+if (is_string($code) && $code !== '') {
+    try {
+        $path->exchangeLoginCode($code);
+        setcookie('path_bearer_token', $tokens->getToken(), [
+            'path' => '/',
+            'samesite' => 'Lax',
+            'secure' => true,
+        ]);
+    } catch (PathException $exception) { // VchLt\Path\Exception\PathException
+        error_log($exception->getMessage());
+    }
+    header('Location: /course'); // the current URL without path-code
+    exit;
+}
+```
 
 A bare `submitProgress()` input is sent as the milestone value. Use `ProgressSubmission` to supply
 completeness separately, to attach a `MilestoneFlag`, or for a data-less completion milestone.
