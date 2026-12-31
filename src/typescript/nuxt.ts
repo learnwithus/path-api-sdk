@@ -1,7 +1,7 @@
 import { defineNuxtModule, createResolver, addImportsDir, addPlugin, addServerHandler } from "@nuxt/kit";
 import type { H3Event } from "h3";
-import { TOKEN_STORAGE_KEY } from "./constants.js";
-import { createServerSDK } from "./server-core.js";
+import { LOGIN_CODE_PARAM, TOKEN_STORAGE_KEY } from "./constants.js";
+import { createServerSDK, exchangeLoginCode } from "./server-core.js";
 import type { ServerSDKConfig, ServerSDKInstance } from "./server-core.js";
 
 export type { ServerSDKInstance };
@@ -75,16 +75,16 @@ export default defineNuxtModule<ModuleOptions>({
     // Resolve paths to the runtime files (relative to this file in dist/)
     const resolver = createResolver(import.meta.url);
 
-    // Auto-register the path-token → cookie server middleware
+    // Auto-register the server middleware that completes the login redirect
     addServerHandler({
       middleware: true,
-      handler: resolver.resolve("./nuxt-runtime/server/middleware/path-token"),
+      handler: resolver.resolve("./nuxt-runtime/server/middleware/path-login"),
     });
 
     // Auto-import usePath composable from the runtime directory
     addImportsDir(resolver.resolve("./nuxt-runtime/composables"));
 
-    // Client plugin: read ?path-token= from URL on first load after login
+    // Client plugin: completes the login redirect on pages no server middleware handled (static hosting)
     addPlugin({
       src: resolver.resolve("./nuxt-runtime/plugin.client"),
       mode: "client",
@@ -93,48 +93,67 @@ export default defineNuxtModule<ModuleOptions>({
 });
 
 /**
- * Nuxt/H3 server middleware that intercepts the ?path-token= query param on redirect from Path login.
+ * Nuxt/H3 server middleware that completes the redirect back from Path login. The Nuxt module
+ * registers its own copy; use this one only in an app that doesn't install the module.
  *
- * On the first page load after login the bearer token arrives as ?path-token= in the URL.
- * Without this middleware, the cookie isn't set until client-side JS runs, so the first
- * SSR render would see an unauthenticated request.
+ * Path returns the learner with a one-time ?path-code= in the URL. The middleware exchanges it for a
+ * bearer token, sets the token cookie, and redirects to the same URL without the code. If the
+ * exchange fails, the error is logged and the redirect happens without setting the cookie.
  *
- * This middleware handles it with no redirect:
- * 1. Reads ?path-token= from the URL
- * 2. Sets the bearer token cookie on the response (available for all future requests)
- * 3. Stores the token in event.context so the current SSR render can access it immediately
+ * The ?path-token= sent by older Path servers is stored without a redirect, and kept in
+ * event.context so the current SSR render can use it.
  *
- * Add to server/middleware/path-token.ts in your Nuxt project:
+ * The exchange needs the course ID and Path URL. Pass them here, or set PATH_COURSE_ID and PATH_URL
+ * in the environment.
+ *
+ * Add to server/middleware/path-login.ts in your Nuxt project:
  * ```ts
  * import { createPathH3Middleware } from '@vch-lt/path/nuxt';
- * export default createPathH3Middleware();
+ * export default defineEventHandler(createPathH3Middleware({ courseId: 'your-course-id' }));
  * ```
  *
- * If you have your own middleware, compose them:
+ * If you have your own middleware, stop once the redirect has been sent:
  * ```ts
  * import { createPathH3Middleware } from '@vch-lt/path/nuxt';
- * const handlePath = createPathH3Middleware();
+ * const handlePath = createPathH3Middleware({ courseId: 'your-course-id' });
  *
  * export default defineEventHandler(async (event) => {
  *   await handlePath(event);
+ *   if (event.handled) return;
  *   // ... your own logic
  * });
  * ```
  */
-export function createPathH3Middleware() {
+export function createPathH3Middleware(config: ServerSDKConfig = {}) {
   return async function pathMiddleware(event: H3Event) {
-    const { setCookie, getQuery } = await import("h3");
-    const query = getQuery(event);
-    const token = typeof query["path-token"] === "string" ? query["path-token"] : undefined;
-    if (!token) return;
+    const { getQuery, getRequestURL, sendRedirect, setCookie } = await import("h3");
+    const storeToken = (token: string) =>
+      setCookie(event, TOKEN_STORAGE_KEY, token, {
+        path: "/",
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        httpOnly: false,
+      });
 
-    // Set cookie for all future requests
-    setCookie(event, TOKEN_STORAGE_KEY, token, {
-      path: "/",
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      httpOnly: false,
-    });
+    const query = getQuery(event);
+    const code = query[LOGIN_CODE_PARAM];
+    if (typeof code === "string" && code) {
+      try {
+        storeToken(await exchangeLoginCode(code, config));
+      } catch (error) {
+        console.error("[@vch-lt/path] Could not complete the Path login.", error);
+      }
+
+      const url = getRequestURL(event);
+      url.searchParams.delete(LOGIN_CODE_PARAM);
+      // A leading "//" would send the browser to another host.
+      await sendRedirect(event, url.pathname.replace(/^\/+/, "/") + url.search);
+      return;
+    }
+
+    const token = query["path-token"];
+    if (typeof token !== "string" || !token) return;
+    storeToken(token);
 
     // Store in event context so the current SSR render is authenticated without a redirect
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

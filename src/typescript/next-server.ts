@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 import type { ReactNode } from "react";
-import { TOKEN_STORAGE_KEY } from "./constants.js";
-import { createServerSDK } from "./server-core.js";
+import { LOGIN_CODE_PARAM, TOKEN_STORAGE_KEY } from "./constants.js";
+import { createServerSDK, exchangeLoginCode } from "./server-core.js";
 import type { ServerSDKConfig, ServerSDKInstance } from "./server-core.js";
 import { PathProviderClient } from "./next-client.js";
 
@@ -30,17 +30,21 @@ export type {
 export type { ServerSDKConfig } from "./server-core.js";
 
 /**
- * Next.js middleware that intercepts the ?path-token= query param on redirect from Path login.
+ * Next.js middleware that completes the redirect back from Path login.
  *
- * On the first page load after login the bearer token arrives as ?path-token= in the URL.
- * Without this middleware, the cookie isn't set until client-side JS runs, so the first
- * SSR render would see an unauthenticated request.
+ * Path returns the learner with a one-time ?path-code= in the URL. Without this middleware, the
+ * cookie isn't set until client-side JS runs, so the first SSR render would see an unauthenticated
+ * request.
  *
- * This middleware handles it in a single request with no redirect:
- * 1. Reads ?path-token= from the URL
- * 2. Sets the bearer token cookie on the response (available for all future requests)
- * 3. Forwards the token to SSR via an internal x-path-token request header
- * 4. Rewrites the URL to remove ?path-token= from the browser address bar
+ * 1. Exchanges the code for a bearer token
+ * 2. Sets the bearer token cookie
+ * 3. Redirects to the same URL without the code
+ *
+ * If the exchange fails, the error is logged and the redirect happens without setting the cookie.
+ * The ?path-token= sent by older Path servers is stored directly.
+ *
+ * The exchange needs the course ID and Path URL. Pass them here, or set PATH_COURSE_ID (or
+ * NEXT_PUBLIC_PATH_COURSE_ID) and PATH_URL in the environment.
  *
  * @example
  * ```ts
@@ -48,49 +52,56 @@ export type { ServerSDKConfig } from "./server-core.js";
  * import { createPathMiddleware } from '@vch-lt/path/next';
  * import type { NextRequest } from 'next/server';
  *
- * const handlePath = createPathMiddleware();
+ * const handlePath = createPathMiddleware({ courseId: 'your-course-id' });
  *
  * export function middleware(request: NextRequest) {
  *   return handlePath(request);
  * }
  * ```
  *
- * If you have your own middleware, call it and merge the responses:
+ * If you have your own middleware, await it and return its response when there is one:
  * ```ts
- * export function middleware(request: NextRequest) {
- *   const pathResponse = handlePath(request);
+ * export async function middleware(request: NextRequest) {
+ *   const pathResponse = await handlePath(request);
  *   if (pathResponse) return pathResponse;
  *   // ... your own logic
  * }
  * ```
  */
-export function createPathMiddleware() {
+export function createPathMiddleware(config: ServerSDKConfig = {}) {
   return async function pathMiddleware(request: NextRequest) {
-    const token = request.nextUrl.searchParams.get("path-token");
-    if (!token) return;
+    const code = request.nextUrl.searchParams.get(LOGIN_CODE_PARAM);
+    let token = request.nextUrl.searchParams.get("path-token");
+    if (!code && !token) return;
 
-    // Redirect to the same URL without ?path-token= so the token doesn't stay in the browser address bar.
+    if (code) {
+      token = await exchangeLoginCode(code, config).catch((error: unknown) => {
+        console.error("[@vch-lt/path] Could not complete the Path login.", error);
+        return null;
+      });
+    }
+
     // The cookie is set on the redirect response, so it will be available on the next request.
     const url = request.nextUrl.clone();
+    url.searchParams.delete(LOGIN_CODE_PARAM);
     url.searchParams.delete("path-token");
 
     const response = NextResponse.redirect(url);
-
-    response.cookies.set(TOKEN_STORAGE_KEY, token, {
-      path: "/",
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      httpOnly: false,
-    });
-
+    if (token) {
+      response.cookies.set(TOKEN_STORAGE_KEY, token, {
+        path: "/",
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        httpOnly: false,
+      });
+    }
     return response;
   };
 }
 
 /**
  * Create a Path SDK instance for use in Next.js Server Components and server-side code.
- * Automatically reads the bearer token from the cookie store or the x-path-token header
- * (set by createPathMiddleware on the first request after login).
+ * Automatically reads the bearer token from the cookie store (set by createPathMiddleware after login).
  *
  * Must be called in an async Server Component, Route Handler, or Server Action.
  *
@@ -161,6 +172,9 @@ export async function pathServerSDK(config: ServerSDKConfig) {
  * // middleware.ts
  * export { pathMiddleware as default, pathMiddlewareConfig as config } from '@vch-lt/path/next';
  * ```
+ *
+ * It takes the course ID and Path URL from the environment. Use `createPathMiddleware(config)` to
+ * pass them in code.
  */
 export const pathMiddleware = createPathMiddleware();
 

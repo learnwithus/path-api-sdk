@@ -26,7 +26,8 @@
   },
   "include": [
     "src/typescript/nuxt-runtime/**/*",
-    "types/nuxt-app.d.ts"
+    "types/nuxt-app.d.ts",
+    "types/nitro-imports.d.ts"
   ],
   "exclude": [
     "node_modules",

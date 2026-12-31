@@ -5,6 +5,7 @@ import type {
   SubmitProgressInput,
   LearnerStore,
 } from "./types.js";
+import { requestLoginToken } from "./login-code.js";
 import { toSubmitBody } from "./submit-payload.js";
 import {
   emptyLearnerState,
@@ -23,6 +24,25 @@ export interface ServerSDKConfig {
    * Your course website URL, used as the default callback after login.
    */
   courseUrl?: string;
+}
+
+function resolveConfig(config: ServerSDKConfig) {
+  const pathUrl = config.pathUrl || process.env.PATH_URL || "https://path.vchlearn.ca";
+  const courseId = config.courseId || process.env.NEXT_PUBLIC_PATH_COURSE_ID || process.env.PATH_COURSE_ID || "";
+  if (!courseId) {
+    throw new Error("[@vch-lt/path] courseId is required. Pass it in config or set PATH_COURSE_ID in the environment.");
+  }
+  return { pathUrl, courseId };
+}
+
+/**
+ * Exchange the `?path-code=` value from a Path login redirect for the learner's bearer token. Store
+ * the token in the TOKEN_STORAGE_KEY cookie, then redirect to the same URL without the code.
+ * Throws if the code is invalid, expired, or already used.
+ */
+export async function exchangeLoginCode(code: string, config: ServerSDKConfig = {}): Promise<string> {
+  const { pathUrl, courseId } = resolveConfig(config);
+  return requestLoginToken(pathUrl, courseId, code);
 }
 
 async function serverFetch<T>(
@@ -60,12 +80,8 @@ export function createServerSDK(
   token: string | null,
   onTokenChange?: (token: string | null) => void | Promise<void>,
 ) {
-  const pathUrl = config.pathUrl || process.env.PATH_URL || "https://path.vchlearn.ca";
-  const courseId = config.courseId || process.env.NEXT_PUBLIC_PATH_COURSE_ID || process.env.PATH_COURSE_ID || "";
+  const { pathUrl, courseId } = resolveConfig(config);
   const courseUrl = config.courseUrl || process.env.NEXT_PUBLIC_PATH_COURSE_URL || process.env.COURSE_URL || "";
-  if (!courseId) {
-    throw new Error("[@vch-lt/path] courseId is required. Pass it in config or set PATH_COURSE_ID in the environment.");
-  }
   let currentToken = token;
   const handleTokenChange = async (newToken: string | null): Promise<void> => {
     currentToken = newToken;
